@@ -1,11 +1,14 @@
 import { Link } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { LanguageToggle } from "@/components/language-toggle"
 import { LogoMark } from "@/components/app/logo"
 import { useAuth } from "@/features/auth/auth-context"
 import { LayoutDashboard, LogIn, Sparkles } from "lucide-react"
 
 export function AppHeader() {
+  const { t } = useTranslation()
   const { isAuthenticated } = useAuth()
 
   return (
@@ -14,29 +17,30 @@ export function AppHeader() {
         <Link to="/" className="flex items-center gap-2.5">
           <LogoMark />
           <div className="leading-tight">
-            <div className="text-sm font-extrabold tracking-tight">vagalume</div>
-            <div className="text-[11px] font-medium text-muted-foreground">caderno de vagas</div>
+            <div className="text-sm font-extrabold tracking-tight">{t("common.brand")}</div>
+            <div className="text-[11px] font-medium text-muted-foreground">{t("common.tagline")}</div>
           </div>
         </Link>
 
         <nav className="flex items-center gap-1.5">
+          <LanguageToggle />
           <ThemeToggle />
           {isAuthenticated ? (
             <Link to="/app">
               <Button size="sm" className="gap-1.5">
-                <LayoutDashboard className="h-4 w-4" /> ir ao caderno
+                <LayoutDashboard className="h-4 w-4" /> {t("nav.goToNotebook")}
               </Button>
             </Link>
           ) : (
             <>
               <Link to="/login" className="hidden sm:inline-flex">
                 <Button variant="ghost" size="sm" className="gap-1.5">
-                  <LogIn className="h-4 w-4" /> entrar
+                  <LogIn className="h-4 w-4" /> {t("nav.signIn")}
                 </Button>
               </Link>
               <Link to="/register">
                 <Button size="sm" className="gap-1.5">
-                  <Sparkles className="h-4 w-4" /> começar grátis
+                  <Sparkles className="h-4 w-4" /> {t("nav.startFree")}
                 </Button>
               </Link>
             </>

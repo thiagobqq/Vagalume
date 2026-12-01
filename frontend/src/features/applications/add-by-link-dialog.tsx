@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,6 +17,7 @@ type Props = {
 }
 
 export function AddByLinkDialog({ open, onOpenChange, onCreate }: Props) {
+  const { t } = useTranslation()
   const [empresa, setEmpresa] = useState("")
   const [cargo, setCargo] = useState("")
   const [link, setLink] = useState("")
@@ -35,11 +37,11 @@ export function AddByLinkDialog({ open, onOpenChange, onCreate }: Props) {
 
   async function handleSave() {
     if (!empresa.trim() || !cargo.trim()) {
-      setErr("Empresa e cargo são obrigatórios")
+      setErr(t("addApplication.errors.requiredFields"))
       return
     }
     if (link && (() => { try { new URL(link); return false } catch { return true } })()) {
-      setErr("Link deve ser uma URL válida (https://...)")
+      setErr(t("addApplication.errors.invalidUrl"))
       return
     }
     setSaving(true)
@@ -69,25 +71,25 @@ export function AddByLinkDialog({ open, onOpenChange, onCreate }: Props) {
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground">
               <Sparkles className="h-4 w-4" />
             </span>
-            Nova candidatura
+            {t("addApplication.title")}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label>Empresa *</Label>
-              <Input value={empresa} onChange={(e) => setEmpresa(e.target.value)} placeholder="Ex: Nubank" maxLength={200} />
+              <Label>{t("addApplication.company")}</Label>
+              <Input value={empresa} onChange={(e) => setEmpresa(e.target.value)} placeholder={t("addApplication.companyPlaceholder")} maxLength={200} />
             </div>
             <div className="space-y-2">
-              <Label>Origem *</Label>
+              <Label>{t("addApplication.origin")}</Label>
               <Select value={origem} onValueChange={(v) => setOrigem(v as Origem)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {ORIGEM_VALUES.map((o) => (
-                    <SelectItem key={o} value={o}>{o}</SelectItem>
+                    <SelectItem key={o} value={o}>{t(`origin.${o}`, { defaultValue: o })}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -95,18 +97,18 @@ export function AddByLinkDialog({ open, onOpenChange, onCreate }: Props) {
           </div>
 
           <div className="space-y-2">
-            <Label>Cargo *</Label>
-            <Input value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ex: Frontend Pleno" maxLength={200} />
+            <Label>{t("addApplication.role")}</Label>
+            <Input value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder={t("addApplication.rolePlaceholder")} maxLength={200} />
           </div>
 
           <div className="space-y-2">
-            <Label className="flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> Link (opcional)</Label>
-            <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://..." className="text-xs" />
+            <Label className="flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> {t("addApplication.link")}</Label>
+            <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("addApplication.linkPlaceholder")} className="text-xs" />
           </div>
 
           <div className="space-y-2">
-            <Label>Observações (opcional)</Label>
-            <Textarea placeholder="Ex: indiquei via recrutadora Ana..." value={obs} onChange={(e) => setObs(e.target.value)} rows={2} maxLength={2000} />
+            <Label>{t("addApplication.notes")}</Label>
+            <Textarea placeholder={t("addApplication.notesPlaceholder")} value={obs} onChange={(e) => setObs(e.target.value)} rows={2} maxLength={2000} />
           </div>
 
           {err && (
@@ -116,10 +118,10 @@ export function AddByLinkDialog({ open, onOpenChange, onCreate }: Props) {
           )}
 
           <div className="flex justify-end gap-2 pt-1">
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancelar</Button>
+            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>{t("addApplication.cancel")}</Button>
             <Button onClick={handleSave} disabled={saving} className="gap-2">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {saving ? "Salvando..." : "Salvar candidatura"}
+              {saving ? t("common.saving") : t("addApplication.saveButton")}
             </Button>
           </div>
         </div>

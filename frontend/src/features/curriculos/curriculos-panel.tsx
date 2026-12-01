@@ -1,4 +1,5 @@
 import { useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { NotebookPanel } from "@/components/app/notebook-panel"
@@ -11,6 +12,8 @@ import { AnaliseAtsDialog } from "./analise-ats-dialog"
 import type { CurriculoDto } from "@/features/candidaturas/types"
 
 export function CurriculosPanel() {
+  const { t, i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? "pt-BR"
   const { items, loading, error, upload, setAtivo, download, refresh } = useCurriculos()
   const { hasPermissao } = useAuth()
   const verificado = hasPermissao(PERMISSOES.verifyUser)
@@ -30,7 +33,7 @@ export function CurriculosPanel() {
     setUploading(true)
     try {
       await upload(f)
-      setMsg("Currículo enviado com sucesso")
+      setMsg(t("resumes.uploadSuccess"))
     } catch (ex) {
       setErr((ex as Error).message)
     } finally {
@@ -43,7 +46,7 @@ export function CurriculosPanel() {
     setErr(null)
     try {
       await setAtivo(id)
-      setMsg("Currículo marcado como ativo")
+      setMsg(t("resumes.activeSuccess"))
     } catch (ex) {
       setErr((ex as Error).message)
     }
@@ -59,7 +62,7 @@ export function CurriculosPanel() {
 
   return (
     <NotebookPanel
-      title="Seus currículos"
+      title={t("resumes.panelTitle")}
       badge={
         items.length > 0 ? (
           <Badge variant="outline" className="tabular-nums">
@@ -69,7 +72,7 @@ export function CurriculosPanel() {
       }
       actions={
         <Button size="sm" className="gap-2" onClick={() => inputRef.current?.click()} disabled={uploading}>
-          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} enviar PDF
+          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {t("resumes.uploadPdf")}
         </Button>
       }
     >
@@ -88,18 +91,18 @@ export function CurriculosPanel() {
         )}
         {error && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-            {error} <button onClick={refresh} className="ml-2 underline underline-offset-4">tentar novamente</button>
+            {error} <button onClick={refresh} className="ml-2 underline underline-offset-4">{t("common.retry")}</button>
           </div>
         )}
 
         {loading ? (
           <div className="grid place-items-center gap-2 py-8 text-sm text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" /> carregando...
+            <Loader2 className="h-5 w-5 animate-spin" /> {t("common.loading")}
           </div>
         ) : items.length === 0 ? (
           <div className="rounded-lg border border-dashed border-ink/25 px-4 py-10 text-center">
             <FileText className="mx-auto h-6 w-6 text-muted-foreground" />
-            <p className="mt-2 text-sm font-medium">nenhum currículo ainda</p>
+            <p className="mt-2 text-sm font-medium">{t("resumes.emptyTitle")}</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -113,12 +116,12 @@ export function CurriculosPanel() {
                     {c.nomeArquivoOriginal}
                     {c.ativo && (
                       <Badge variant="offer" className="gap-1 text-[10px]">
-                        <Star className="h-3 w-3" /> ativo
+                        <Star className="h-3 w-3" /> {t("resumes.activeBadge")}
                       </Badge>
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {(c.tamanhoBytes / 1024).toFixed(1)} KB • {new Date(c.criadoEm).toLocaleString("pt-BR")}
+                    {(c.tamanhoBytes / 1024).toFixed(1)} KB • {new Date(c.criadoEm).toLocaleString(locale)}
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
@@ -135,14 +138,14 @@ export function CurriculosPanel() {
                       setAnaliseOpen(true)
                     }}
                   >
-                    {verificado ? <Wand2 className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />} analisar
+                    {verificado ? <Wand2 className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />} {t("resumes.analyze")}
                   </Button>
                   <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => onDownload(c.id, c.nomeArquivoOriginal)}>
-                    <Download className="h-3.5 w-3.5" /> baixar
+                    <Download className="h-3.5 w-3.5" /> {t("resumes.download")}
                   </Button>
                   {!c.ativo && (
                     <Button size="sm" className="h-7 text-xs" onClick={() => onAtivo(c.id)}>
-                      marcar ativo
+                      {t("resumes.setActive")}
                     </Button>
                   )}
                 </div>

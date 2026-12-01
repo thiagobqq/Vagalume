@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { NotebookPanel } from "@/components/app/notebook-panel"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -9,6 +10,7 @@ import { listarProvedoresIa, obterConfiguracaoIa, salvarConfiguracaoIa, testarIa
 import type { ConfiguracaoIaDto, ProvedorIaDto, TestarIaResponse } from "./types"
 
 export function ConfiguracaoIaPanel() {
+  const { t } = useTranslation()
   const [provedores, setProvedores] = useState<ProvedorIaDto[]>([])
   const [config, setConfig] = useState<ConfiguracaoIaDto | null>(null)
   const [loading, setLoading] = useState(true)
@@ -68,11 +70,11 @@ export function ConfiguracaoIaPanel() {
   const salvar = async () => {
     if (!provedor) return
     if (!modelo.trim()) {
-      setErro("Informe o modelo do provedor")
+      setErro(t("aiConfig.errors.modelRequired"))
       return
     }
     if (!config?.temChave && !apiKey.trim() && provedorAtual?.requerChave) {
-      setErro("Informe a API key do provedor")
+      setErro(t("aiConfig.errors.apiKeyRequired"))
       return
     }
     setSalvando(true)
@@ -87,7 +89,7 @@ export function ConfiguracaoIaPanel() {
       })
       setConfig(salvo)
       setApiKey("")
-      setMsg("Configuração de IA salva")
+      setMsg(t("aiConfig.savedSuccess"))
     } catch (e) {
       setErro((e as Error).message)
     } finally {
@@ -97,7 +99,7 @@ export function ConfiguracaoIaPanel() {
 
   const testar = async () => {
     if (!provedor || !modelo.trim()) {
-      setErro("Informe provedor e modelo para testar")
+      setErro(t("aiConfig.errors.testRequired"))
       return
     }
     setTestando(true)
@@ -120,7 +122,7 @@ export function ConfiguracaoIaPanel() {
   if (loading) {
     return (
       <div className="grid place-items-center gap-2 py-12 text-sm text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin" /> carregando configuração de IA...
+        <Loader2 className="h-5 w-5 animate-spin" /> {t("aiConfig.loading")}
       </div>
     )
   }
@@ -134,21 +136,21 @@ export function ConfiguracaoIaPanel() {
       <NotebookPanel
         title={
           <span className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4" /> Provedor de IA
+            <KeyRound className="h-4 w-4" /> {t("aiConfig.title")}
           </span>
         }
         badge={
           <Badge variant={config?.temChave || provedorAtual?.requerChave === false ? "offer" : "outline"}>
-            {config ? (config.temChave ? "configurado" : "sem chave") : "não configurado"}
+            {config ? (config.temChave ? t("aiConfig.statusConfigured") : t("aiConfig.statusNoKey")) : t("aiConfig.statusNotConfigured")}
           </Badge>
         }
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1 text-xs font-medium">
-            Provedor
+            {t("aiConfig.provider")}
             <Select value={provedor} onValueChange={trocarProvedor}>
               <SelectTrigger>
-                <SelectValue placeholder="Selecione o provedor" />
+                <SelectValue placeholder={t("aiConfig.providerPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
                 {provedores.map((p) => (
@@ -161,18 +163,18 @@ export function ConfiguracaoIaPanel() {
           </div>
 
           <label className="space-y-1 text-xs font-medium">
-            Modelo
+            {t("aiConfig.model")}
             <Input
               value={modelo}
               onChange={(e) => setModelo(e.target.value)}
-              placeholder={provedorAtual?.modeloPadrao ?? "ex.: gpt-4o-mini"}
+              placeholder={provedorAtual?.modeloPadrao ?? t("aiConfig.modelPlaceholder")}
             />
           </label>
         </div>
 
         {provedorAtual && provedorAtual.modelosSugeridos.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-muted-foreground">sugestões:</span>
+            <span className="text-[11px] text-muted-foreground">{t("aiConfig.suggestions")}</span>
             {provedorAtual.modelosSugeridos.map((m) => (
               <Button
                 key={m}
@@ -194,13 +196,13 @@ export function ConfiguracaoIaPanel() {
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-xs font-medium">
-            API key {provedorAtual?.requerChave === false && <span className="text-muted-foreground">(opcional)</span>}
+            {t("aiConfig.apiKey")} {provedorAtual?.requerChave === false && <span className="text-muted-foreground">{t("aiConfig.optional")}</span>}
             <Input
               type="password"
               autoComplete="off"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder={config?.temChave ? `salva: ${config.chaveMascarada} — deixe vazio para manter` : "cole sua API key"}
+              placeholder={config?.temChave ? t("aiConfig.apiKeySavedPlaceholder", { masked: config.chaveMascarada }) : t("aiConfig.apiKeyPlaceholder")}
             />
           </label>
           <div className="flex items-end">
@@ -212,7 +214,7 @@ export function ConfiguracaoIaPanel() {
               onClick={() => setAtivo((v) => !v)}
             >
               {ativo && <span className="h-1.5 w-1.5 rounded-full bg-[var(--st-offer)]" aria-hidden="true" />}
-              {ativo ? "IA ativa" : "IA pausada"}
+              {ativo ? t("aiConfig.aiActive") : t("aiConfig.aiPaused")}
             </Button>
           </div>
         </div>
@@ -234,10 +236,10 @@ export function ConfiguracaoIaPanel() {
 
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={testar} disabled={testando || salvando} className="gap-1.5">
-            {testando && <Loader2 className="h-4 w-4 animate-spin" />} testar conexão
+            {testando && <Loader2 className="h-4 w-4 animate-spin" />} {t("aiConfig.testConnection")}
           </Button>
           <Button onClick={salvar} disabled={salvando || testando} className="gap-1.5">
-            {salvando && <Loader2 className="h-4 w-4 animate-spin" />} salvar
+            {salvando && <Loader2 className="h-4 w-4 animate-spin" />} {t("common.save")}
           </Button>
         </div>
       </NotebookPanel>
@@ -245,8 +247,7 @@ export function ConfiguracaoIaPanel() {
       <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span>
-          Ao gerar uma análise, o texto do seu currículo ativo e a descrição da vaga são enviados ao provedor
-          escolhido por você. Use um provedor no qual você confia e verifique os custos da sua conta.
+          {t("aiConfig.privacyNotice")}
         </span>
       </div>
     </div>

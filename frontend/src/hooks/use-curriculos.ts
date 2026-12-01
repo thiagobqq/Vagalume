@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import i18n from "@/i18n"
 import { listarCurriculos, uploadCurriculo as apiUpload, marcarCurriculoAtivo, downloadCurriculo as apiDownload } from "@/features/candidaturas/api"
 import type { CurriculoDto } from "@/features/candidaturas/types"
 
@@ -25,8 +26,8 @@ export function useCurriculos() {
   }, [refresh])
 
   const upload = useCallback(async (file: File) => {
-    if (file.size > 10 * 1024 * 1024) throw new Error("Arquivo excede o limite de 10 MB")
-    if (!file.name.toLowerCase().endsWith(".pdf")) throw new Error("Apenas arquivos PDF são permitidos")
+    if (file.size > 10 * 1024 * 1024) throw new Error(i18n.t("resumes.errors.maxSize"))
+    if (!file.name.toLowerCase().endsWith(".pdf")) throw new Error(i18n.t("resumes.errors.pdfOnly"))
     const created = await apiUpload(file)
     setItems((prev) => [created, ...prev.map((p) => ({ ...p, ativo: false }))])
     // garante que somente o novo fica ativo (backend já desativa)

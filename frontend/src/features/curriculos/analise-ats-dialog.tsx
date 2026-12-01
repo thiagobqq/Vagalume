@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import {
   Dialog,
   DialogContent,
@@ -34,8 +35,9 @@ function corSeveridade(severidade: string) {
 }
 
 function SeveridadeLabel({ severidade }: { severidade: string }) {
-  const label = severidade === "alta" ? "alta" : severidade === "baixa" ? "baixa" : "média"
-  return <span className="font-semibold uppercase">{label}</span>
+  const { t } = useTranslation()
+  const key = severidade === "alta" ? "alta" : severidade === "baixa" ? "baixa" : "media"
+  return <span className="font-semibold uppercase">{t(`ats.severity.${key}`)}</span>
 }
 
 function CategoriaView({ c }: { c: CategoriaAtsDto }) {
@@ -68,6 +70,7 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
   onReanalisar: () => void
   gerando: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -78,19 +81,19 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
           </div>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm">{analise.resumo || "Análise concluída."}</p>
+          <p className="text-sm">{analise.resumo || t("ats.summaryFallback")}</p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
             <Badge variant="outline">{analise.provedor}</Badge>
             <span className="truncate">{analise.modelo}</span>
             <span>·</span>
-            <span className="truncate">currículo: {analise.curriculoNome}</span>
+            <span className="truncate">{t("ats.resumeLabel", { name: analise.curriculoNome })}</span>
           </div>
         </div>
       </div>
 
       {analise.categorias.length > 0 && (
         <div className="space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Categorias</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("ats.categories")}</div>
           {analise.categorias.map((c, i) => (
             <CategoriaView key={i} c={c} />
           ))}
@@ -99,7 +102,7 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
 
       {analise.alertas.length > 0 && (
         <div className="space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alertas</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("ats.alerts")}</div>
           {analise.alertas.map((a, i) => (
             <div key={i} className={`rounded-lg border px-3 py-2 ${corSeveridade(a.severidade)}`}>
               <div className="flex items-start gap-2">
@@ -120,7 +123,7 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
 
       {analise.pontosFortes.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pontos fortes</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("ats.strengths")}</div>
           <ul className="space-y-1 text-sm">
             {analise.pontosFortes.map((p, i) => (
               <li key={i} className="flex items-start gap-2">
@@ -134,7 +137,7 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
 
       {analise.sugestoes.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sugestões</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("ats.suggestions")}</div>
           <ul className="space-y-1 text-sm">
             {analise.sugestoes.map((s, i) => (
               <li key={i} className="flex items-start gap-2">
@@ -148,7 +151,7 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
 
       <div className="flex justify-end">
         <Button variant="outline" size="sm" className="gap-1.5" onClick={onReanalisar} disabled={gerando}>
-          {gerando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} reanalisar
+          {gerando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} {t("ats.reanalyze")}
         </Button>
       </div>
     </div>
@@ -164,6 +167,7 @@ export function AnaliseAtsDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const { t } = useTranslation()
   const { analise, loading, carregado, gerando, erro, gerar } = useAnaliseAts(open ? curriculo?.id ?? null : null)
   const autoGerou = useRef(false)
 
@@ -183,7 +187,7 @@ export function AnaliseAtsDialog({
       <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Wand2 className="h-4 w-4" /> Análise ATS do currículo
+            <Wand2 className="h-4 w-4" /> {t("ats.title")}
           </DialogTitle>
           <DialogDescription>
             {curriculo ? curriculo.nomeArquivoOriginal : ""}
@@ -192,12 +196,12 @@ export function AnaliseAtsDialog({
 
         {loading ? (
           <div className="grid place-items-center gap-2 py-10 text-sm text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" /> carregando análise...
+            <Loader2 className="h-5 w-5 animate-spin" /> {t("ats.loading")}
           </div>
         ) : gerando ? (
           <div className="grid place-items-center gap-2 py-10 text-center text-sm text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
-            analisando seu currículo para ATS... isso pode levar alguns segundos.
+            {t("ats.generating")}
           </div>
         ) : erro ? (
           <div className="space-y-3">
@@ -206,11 +210,11 @@ export function AnaliseAtsDialog({
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               <Link to="/app/curriculos" className="font-semibold underline underline-offset-2">
-                Configurar provedor de IA
+                {t("ats.configureAi")}
               </Link>
             </div>
             <Button size="sm" className="gap-1.5" onClick={() => void gerar()}>
-              <RefreshCw className="h-3.5 w-3.5" /> tentar novamente
+              <RefreshCw className="h-3.5 w-3.5" /> {t("common.retry")}
             </Button>
           </div>
         ) : analise ? (
@@ -218,17 +222,17 @@ export function AnaliseAtsDialog({
         ) : (
           <div className="space-y-3 py-2">
             <p className="text-sm text-muted-foreground">
-              Nenhuma análise gerada ainda.
+              {t("ats.emptyDescription")}
             </p>
             <Button className="gap-1.5" onClick={() => void gerar()}>
-              <Wand2 className="h-4 w-4" /> analisar currículo
+              <Wand2 className="h-4 w-4" /> {t("ats.analyzeButton")}
             </Button>
           </div>
         )}
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} className="gap-1.5 text-muted-foreground hover:text-foreground">
-            fechar
+            {t("common.close")}
           </Button>
         </DialogFooter>
       </DialogContent>

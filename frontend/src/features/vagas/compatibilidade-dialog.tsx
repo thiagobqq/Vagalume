@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import {
   Dialog,
   DialogContent,
@@ -24,22 +25,23 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
   onReanalisar: () => void
   gerando: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className={`grid h-16 w-16 shrink-0 place-items-center rounded-xl border-[1.5px] ${corScore(analise.score)}`}>
           <div className="text-center leading-none">
             <div className="text-xl font-extrabold tabular-nums">{analise.score}</div>
-            <div className="text-[10px] font-semibold uppercase tracking-wide">match</div>
+            <div className="text-[10px] font-semibold uppercase tracking-wide">{t("compatibility.match")}</div>
           </div>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm">{analise.resumo || "Análise concluída."}</p>
+          <p className="text-sm">{analise.resumo || t("compatibility.summaryFallback")}</p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
             <Badge variant="outline">{analise.provedor}</Badge>
             <span className="truncate">{analise.modelo}</span>
             <span>·</span>
-            <span className="truncate">currículo: {analise.curriculoNome}</span>
+            <span className="truncate">{t("compatibility.resumeLabel", { name: analise.curriculoNome })}</span>
           </div>
         </div>
       </div>
@@ -47,13 +49,13 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
       {analise.desatualizada && (
         <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          Seu currículo ativo mudou desde esta análise. Reanalise para atualizar.
+          {t("compatibility.outdatedWarning")}
         </div>
       )}
 
       {analise.requisitos.length > 0 && (
         <div className="space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Requisitos</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("compatibility.requirements")}</div>
           {analise.requisitos.map((r, i) => (
             <div key={i} className="rounded-lg border bg-muted/20 px-3 py-2">
               <div className="flex items-start gap-2">
@@ -65,9 +67,9 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
                 <div className="min-w-0">
                   <div className="text-sm font-medium">{r.requisito}</div>
                   {r.evidencia && (
-                    <div className="mt-0.5 text-xs text-muted-foreground">evidência: {r.evidencia}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">{t("compatibility.evidence", { text: r.evidencia })}</div>
                   )}
-                  {r.gap && <div className="mt-0.5 text-xs text-destructive">gap: {r.gap}</div>}
+                  {r.gap && <div className="mt-0.5 text-xs text-destructive">{t("compatibility.gap", { text: r.gap })}</div>}
                 </div>
               </div>
             </div>
@@ -77,7 +79,7 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
 
       {analise.sugestoes.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sugestões</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("compatibility.suggestions")}</div>
           <ul className="space-y-1 text-sm">
             {analise.sugestoes.map((s, i) => (
               <li key={i} className="flex items-start gap-2">
@@ -91,7 +93,7 @@ function AnaliseView({ analise, onReanalisar, gerando }: {
 
       <div className="flex justify-end">
         <Button variant="outline" size="sm" className="gap-1.5" onClick={onReanalisar} disabled={gerando}>
-          {gerando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} reanalisar
+          {gerando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} {t("compatibility.reanalyze")}
         </Button>
       </div>
     </div>
@@ -107,6 +109,7 @@ export function CompatibilidadeDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const { t } = useTranslation()
   const { analise, loading, gerando, erro, gerar } = useCompatibilidade(open ? vaga?.id ?? null : null)
 
   return (
@@ -114,7 +117,7 @@ export function CompatibilidadeDialog({
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Wand2 className="h-4 w-4" /> Compatibilidade com a vaga
+            <Wand2 className="h-4 w-4" /> {t("compatibility.title")}
           </DialogTitle>
           <DialogDescription>
             {vaga ? `${vaga.titulo} · ${vaga.empresa}` : ""}
@@ -123,12 +126,12 @@ export function CompatibilidadeDialog({
 
         {loading ? (
           <div className="grid place-items-center gap-2 py-10 text-sm text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" /> carregando análise...
+            <Loader2 className="h-5 w-5 animate-spin" /> {t("compatibility.loading")}
           </div>
         ) : gerando ? (
           <div className="grid place-items-center gap-2 py-10 text-center text-sm text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
-            analisando seu currículo com a vaga... isso pode levar alguns segundos.
+            {t("compatibility.generating")}
           </div>
         ) : erro ? (
           <div className="space-y-3">
@@ -137,15 +140,15 @@ export function CompatibilidadeDialog({
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               <Link to="/app/curriculos" className="font-semibold underline underline-offset-2">
-                Configurar provedor de IA
+                {t("compatibility.configureAi")}
               </Link>
               <span className="text-muted-foreground">·</span>
               <Link to="/app/curriculos" className="font-semibold underline underline-offset-2">
-                Enviar currículo
+                {t("compatibility.uploadResume")}
               </Link>
             </div>
             <Button size="sm" className="gap-1.5" onClick={() => void gerar()}>
-              <RefreshCw className="h-3.5 w-3.5" /> tentar novamente
+              <RefreshCw className="h-3.5 w-3.5" /> {t("common.retry")}
             </Button>
           </div>
         ) : analise ? (
@@ -153,17 +156,17 @@ export function CompatibilidadeDialog({
         ) : (
           <div className="space-y-3 py-2">
             <p className="text-sm text-muted-foreground">
-              Nenhuma análise gerada ainda.
+              {t("compatibility.emptyDescription")}
             </p>
             <Button className="gap-1.5" onClick={() => void gerar()}>
-              <Wand2 className="h-4 w-4" /> analisar compatibilidade
+              <Wand2 className="h-4 w-4" /> {t("compatibility.analyzeButton")}
             </Button>
           </div>
         )}
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} className="gap-1.5 text-muted-foreground hover:text-foreground">
-            fechar
+            {t("common.close")}
           </Button>
         </DialogFooter>
       </DialogContent>

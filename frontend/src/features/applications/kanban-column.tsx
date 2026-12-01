@@ -1,6 +1,6 @@
 import { useDroppable } from "@dnd-kit/core"
+import { useTranslation } from "react-i18next"
 import type { Status, CandidaturaDto } from "@/features/candidaturas/types"
-import { STATUS_LABEL } from "@/features/candidaturas/types"
 import { STATUS_STYLE } from "@/features/candidaturas/status-style"
 import { ApplicationCard } from "./application-card"
 import { cn } from "@/lib/utils"
@@ -14,6 +14,7 @@ export function KanbanColumn({
   apps: CandidaturaDto[]
   onOpenDetail?: (id: string) => void
 }) {
+  const { t } = useTranslation()
   const { dot, soft, strong } = STATUS_STYLE[status]
   const { setNodeRef, isOver } = useDroppable({ id: status })
 
@@ -46,7 +47,7 @@ export function KanbanColumn({
         <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b-[1.5px] border-ink/15 bg-card/70 px-4 py-3 backdrop-blur-sm">
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full border border-ink/20" style={{ background: dot }} />
-            <h3 className="text-[13px] font-extrabold tracking-tight">{STATUS_LABEL[status]}</h3>
+            <h3 className="text-[13px] font-extrabold tracking-tight">{t(`status.${status}`, { defaultValue: status })}</h3>
           </div>
           <span className="grid min-w-6 place-items-center rounded-full border-[1.5px] border-ink/70 bg-card px-2 py-0.5 text-xs font-bold shadow-hard-xs">
             {apps.length}
@@ -56,7 +57,7 @@ export function KanbanColumn({
         <div className="relative z-20 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
           {apps.length === 0 ? (
             <div className="grid flex-1 place-items-center rounded-xl border-[1.5px] border-dashed border-ink/25 bg-card/50 px-4 py-8 text-center">
-              <p className="text-sm font-bold text-foreground/60">vazio</p>
+              <p className="text-sm font-bold text-foreground/60">{t("kanban.empty")}</p>
             </div>
           ) : (
             apps.map((a) => <ApplicationCard key={a.id} app={a} onOpenDetail={onOpenDetail} />)

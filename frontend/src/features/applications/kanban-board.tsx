@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
 import {
   DndContext,
   DragOverlay,
@@ -11,7 +12,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core"
 import type { CandidaturaDto, Status } from "@/features/candidaturas/types"
-import { STATUS_LABEL, STATUS_ORDER, STATUS_VALUES } from "@/features/candidaturas/types"
+import { STATUS_ORDER, STATUS_VALUES } from "@/features/candidaturas/types"
 import { STATUS_STYLE } from "@/features/candidaturas/status-style"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useMediaQuery } from "@/hooks/use-media-query"
@@ -27,6 +28,7 @@ export function KanbanBoard({
   onMove: (id: string, s: Status) => void
   onOpenDetail?: (id: string) => void
 }) {
+  const { t } = useTranslation()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<Status>("Aplicado")
   const suppressClick = useRef(false)
@@ -122,7 +124,7 @@ export function KanbanBoard({
                   style={{ background: STATUS_STYLE[s].dot }}
                   aria-hidden="true"
                 />
-                {STATUS_LABEL[s]}
+                {t(`status.${s}`, { defaultValue: s })}
                 <span className="grid min-w-5 place-items-center rounded-full border border-ink/40 bg-card px-1.5 py-0.5 text-[11px] font-bold leading-none">
                   {grouped[s].length}
                 </span>

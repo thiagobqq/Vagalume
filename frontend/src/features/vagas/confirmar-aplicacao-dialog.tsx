@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useTranslation } from "react-i18next"
 import {
   Dialog,
   DialogContent,
@@ -26,6 +27,7 @@ export function ConfirmarAplicacaoDialog({
   /** usuário disse que não aplicou / fechou o modal */
   onCancel: () => void
 }) {
+  const { t } = useTranslation()
   const [confirmando, setConfirmando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -43,7 +45,7 @@ export function ConfirmarAplicacaoDialog({
     try {
       await onConfirm()
     } catch (e) {
-      setErro((e as Error).message || "Não foi possível registrar a candidatura")
+      setErro((e as Error).message || t("confirmApply.errorFallback"))
       setConfirmando(false)
     }
   }
@@ -53,7 +55,7 @@ export function ConfirmarAplicacaoDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4" /> Você aplicou para esta vaga?
+            <CheckCircle2 className="h-4 w-4" /> {t("confirmApply.title")}
           </DialogTitle>
           <DialogDescription>
             {pendente ? `${pendente.empresa} · ${pendente.titulo}` : ""}
@@ -62,8 +64,9 @@ export function ConfirmarAplicacaoDialog({
 
         <div className="space-y-3 text-sm">
           <p className="text-muted-foreground">
-            Abrimos a vaga em outra aba. Se você concluiu a candidatura lá, confirme para registrá-la
-            em <span className="font-semibold text-foreground">Aplicado</span>.
+            {t("confirmApply.descriptionPrefix")}
+            <span className="font-semibold text-foreground">{t("status.Aplicado")}</span>
+            {t("confirmApply.descriptionSuffix")}
           </p>
           {pendente && (
             <a
@@ -72,7 +75,7 @@ export function ConfirmarAplicacaoDialog({
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-4 hover:opacity-80"
             >
-              abrir vaga novamente <ExternalLink className="h-3 w-3" />
+              {t("confirmApply.openAgain")} <ExternalLink className="h-3 w-3" />
             </a>
           )}
           {erro && (
@@ -84,11 +87,11 @@ export function ConfirmarAplicacaoDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel} disabled={confirmando}>
-            não apliquei
+            {t("confirmApply.didNotApply")}
           </Button>
           <Button onClick={handleConfirm} disabled={confirmando} className="gap-1.5">
             {confirmando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-            sim, apliquei
+            {t("confirmApply.yesApplied")}
           </Button>
         </DialogFooter>
       </DialogContent>

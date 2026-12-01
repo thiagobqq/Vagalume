@@ -1,6 +1,8 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { LanguageToggle } from "@/components/language-toggle"
 import { LogoMark } from "@/components/app/logo"
 import {
   DropdownMenu,
@@ -16,11 +18,11 @@ import { Kanban, FileText, LogOut, Menu, Sparkles, ShieldCheck, Zap } from "luci
 import { cn } from "@/lib/utils"
 
 const NAV = [
-  { to: "/app", label: "Candidaturas", icon: Kanban, end: true, permissao: undefined },
-  { to: "/app/vagas", label: "Busca de vagas", icon: Zap, end: false, permissao: undefined },
-  { to: "/app/curriculos", label: "Currículos", icon: FileText, end: false, permissao: undefined },
-  { to: "/app/admin", label: "Permissões", icon: ShieldCheck, end: false, permissao: PERMISSOES.admin },
-]
+  { to: "/app", labelKey: "nav.applications", icon: Kanban, end: true, permissao: undefined },
+  { to: "/app/vagas", labelKey: "nav.jobs", icon: Zap, end: false, permissao: undefined },
+  { to: "/app/curriculos", labelKey: "nav.resumes", icon: FileText, end: false, permissao: undefined },
+  { to: "/app/admin", labelKey: "nav.permissions", icon: ShieldCheck, end: false, permissao: PERMISSOES.admin },
+] as const
 
 function initials(nome?: string) {
   if (!nome) return "?"
@@ -29,18 +31,20 @@ function initials(nome?: string) {
 }
 
 function Brand() {
+  const { t } = useTranslation()
   return (
     <Link to="/" className="flex items-center gap-2.5">
       <LogoMark />
       <div className="leading-tight">
-        <div className="text-sm font-extrabold tracking-tight">vagalume</div>
-        <div className="text-[11px] font-medium text-muted-foreground">caderno de vagas</div>
+        <div className="text-sm font-extrabold tracking-tight">{t("common.brand")}</div>
+        <div className="text-[11px] font-medium text-muted-foreground">{t("common.tagline")}</div>
       </div>
     </Link>
   )
 }
 
 export function AppShell() {
+  const { t } = useTranslation()
   const nav = useNavigate()
   const { user, logout, hasPermissao } = useAuth()
   const itens = NAV.filter((item) => !item.permissao || hasPermissao(item.permissao))
@@ -72,32 +76,33 @@ export function AppShell() {
                 }
               >
                 <item.icon className="h-4 w-4" />
-                {item.label}
+                {t(item.labelKey)}
               </NavLink>
             ))}
           </nav>
 
           <div className="ml-auto flex items-center gap-1.5">
+            <LanguageToggle />
             <ThemeToggle />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   className="hidden items-center gap-2 rounded-lg border-[1.5px] border-ink bg-card py-1 pl-1 pr-3 shadow-hard-xs transition-transform hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none md:flex"
-                  aria-label="Menu do usuário"
+                  aria-label={t("nav.userMenu")}
                 >
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-secondary text-[11px] font-bold">
                     {initials(user?.nome)}
                   </span>
                   <span className="max-w-[140px] truncate text-xs font-semibold">
-                    {user?.nome ?? "visitante"}
+                    {user?.nome ?? t("common.visitor")}
                   </span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="normal-case">
                   <div className="truncate text-xs font-bold tracking-normal text-foreground">
-                    {user?.nome ?? "visitante"}
+                    {user?.nome ?? t("common.visitor")}
                   </div>
                   <div className="truncate text-[11px] font-medium tracking-normal text-muted-foreground">
                     {user?.email ?? ""}
@@ -106,25 +111,25 @@ export function AppShell() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                   <Link to="/">
-                    <Sparkles className="h-4 w-4" /> Página inicial
+                    <Sparkles className="h-4 w-4" /> {t("nav.home")}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={handleLogout} className="text-destructive focus:text-destructive">
-                  <LogOut className="h-4 w-4" /> sair
+                  <LogOut className="h-4 w-4" /> {t("nav.signOut")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="md:hidden" aria-label="Abrir menu">
+                <Button variant="outline" size="icon" className="md:hidden" aria-label={t("nav.openMenu")}>
                   <Menu className="h-5 w-5" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56 md:hidden">
                 <DropdownMenuLabel className="normal-case">
                   <div className="truncate text-xs font-bold tracking-normal text-foreground">
-                    {user?.nome ?? "visitante"}
+                    {user?.nome ?? t("common.visitor")}
                   </div>
                   <div className="truncate text-[11px] font-medium tracking-normal text-muted-foreground">
                     {user?.email ?? ""}
@@ -134,18 +139,18 @@ export function AppShell() {
                 {itens.map((item) => (
                   <DropdownMenuItem key={item.to} asChild>
                     <NavLink to={item.to} end={item.end}>
-                      <item.icon className="h-4 w-4" /> {item.label}
+                      <item.icon className="h-4 w-4" /> {t(item.labelKey)}
                     </NavLink>
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                   <Link to="/">
-                    <Sparkles className="h-4 w-4" /> Página inicial
+                    <Sparkles className="h-4 w-4" /> {t("nav.home")}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={handleLogout} className="text-destructive focus:text-destructive">
-                  <LogOut className="h-4 w-4" /> sair
+                  <LogOut className="h-4 w-4" /> {t("nav.signOut")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

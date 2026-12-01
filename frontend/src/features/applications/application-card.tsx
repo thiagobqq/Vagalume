@@ -1,6 +1,7 @@
 import { useDraggable } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
 import { ExternalLink, Clock3 } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import type { CandidaturaDto } from "@/features/candidaturas/types"
 import { cn } from "@/lib/utils"
 
@@ -17,6 +18,8 @@ export function ApplicationCard({
   onOpenDetail?: (id: string) => void
   overlay?: boolean
 }) {
+  const { t, i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? "pt-BR"
   const days = daysSince(app.criadoEm)
   const needsFollowUp = days >= 7 && app.status !== "Encerrado" && app.status !== "Oferta"
 
@@ -55,14 +58,14 @@ export function ApplicationCard({
           <div className="mt-0.5 truncate text-[13px] leading-tight text-muted-foreground">{app.cargo}</div>
         </div>
         <span className="shrink-0 rounded-full border border-ink/25 bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-          {app.origem}
+          {t(`origin.${app.origem}`, { defaultValue: app.origem })}
         </span>
       </div>
 
       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <Clock3 className="h-3 w-3" />
-          {days === 0 ? "hoje" : `${days}d`}
+          {days === 0 ? t("kanban.today") : t("kanban.daysShort", { count: days })}
         </span>
         {app.link ? (
           <>
@@ -75,13 +78,13 @@ export function ApplicationCard({
               onPointerDown={(e) => e.stopPropagation()}
               className="inline-flex items-center gap-1 text-foreground underline decoration-dotted underline-offset-2 hover:opacity-80"
             >
-              link <ExternalLink className="h-3 w-3" />
+              {t("kanban.link")} <ExternalLink className="h-3 w-3" />
             </a>
           </>
         ) : null}
         <span className="opacity-40">•</span>
         <span className="truncate">
-          {new Date(app.criadoEm).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}
+          {new Date(app.criadoEm).toLocaleDateString(locale, { day: "2-digit", month: "short" })}
         </span>
       </div>
 
@@ -95,7 +98,7 @@ export function ApplicationCard({
         >
           <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--st-applied)" }} />
           <span className="text-[11px] font-bold leading-none text-[color:var(--st-applied)]">
-            {days}d sem retorno
+            {t("kanban.daysNoReply", { count: days })}
           </span>
         </div>
       )}

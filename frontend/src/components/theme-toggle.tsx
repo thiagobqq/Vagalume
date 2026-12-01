@@ -1,4 +1,5 @@
 import { Moon, Sun, Sparkles } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -13,6 +14,7 @@ import {
 import { useTheme } from "@/features/theme/theme-provider"
 
 export function ThemeToggle() {
+  const { t } = useTranslation()
   const { theme, isDark, setTheme, isAnimating, firefliesEnabled, setFirefliesEnabled } = useTheme()
 
   return (
@@ -21,10 +23,10 @@ export function ThemeToggle() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Aparência"
+          aria-label={t("theme.appearance")}
           disabled={isAnimating}
           className="relative text-muted-foreground hover:text-foreground"
-          title="Aparência"
+          title={t("theme.appearance")}
         >
           <span className="relative grid h-full w-full place-items-center">
             <Sun
@@ -41,13 +43,13 @@ export function ThemeToggle() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuLabel>Aparência</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("theme.appearance")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as "light" | "dark")}>
           <DropdownMenuRadioItem value="light">
-            <Sun className="h-4 w-4" /> Claro
+            <Sun className="h-4 w-4" /> {t("theme.light")}
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="dark">
-            <Moon className="h-4 w-4" /> Escuro
+            <Moon className="h-4 w-4" /> {t("theme.dark")}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
@@ -55,7 +57,7 @@ export function ThemeToggle() {
           checked={firefliesEnabled}
           onCheckedChange={(v) => setFirefliesEnabled(v === true)}
         >
-          <Sparkles className="h-4 w-4" /> Vagalumes
+          <Sparkles className="h-4 w-4" /> {t("theme.fireflies")}
         </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -1,4 +1,5 @@
 import { createContext, useContext, useCallback, useEffect, useMemo, useState } from "react"
+import i18n from "@/i18n"
 import { apiEnvelope, clearTokens } from "@/lib/api"
 import type { UsuarioDto, AuthResponseDto } from "@/features/candidaturas/types"
 
@@ -53,7 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         auth: false,
       })
       if (!res.ok || !envelope?.success || !envelope.data) {
-        throw new Error(envelope?.message || raw || "Falha no login")
+        throw new Error(envelope?.message || raw || i18n.t("auth.errors.loginFailed"))
       }
       persist(envelope.data)
     },
@@ -69,7 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         auth: false,
       })
       if (!res.ok || !envelope?.success) {
-        throw new Error(envelope?.message || raw || "Falha no cadastro")
+        throw new Error(envelope?.message || raw || i18n.t("auth.errors.registerFailed"))
       }
       // após registrar, faz login automático
       await login(email, senha)
@@ -86,7 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         auth: false,
       })
       if (!res.ok || !envelope?.success || !envelope.data) {
-        throw new Error(envelope?.message || raw || "Falha no login com Google")
+        throw new Error(envelope?.message || raw || i18n.t("auth.errors.googleLoginFailed"))
       }
       persist(envelope.data)
     },

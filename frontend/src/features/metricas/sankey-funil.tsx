@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 import type { FluxoSankeyDto, SelecaoSankey } from "./types"
 import { SANKEY_NODE_META, type SankeyNodeMeta } from "./sankey-meta"
 
@@ -257,8 +258,8 @@ function computeLayout(fluxos: FluxoSankeyDto[], totalCandidaturas: number) {
   }
 }
 
-function formatPct(value: number) {
-  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`
+function formatPct(value: number, locale: string) {
+  return `${value.toLocaleString(locale, { maximumFractionDigits: 1 })}%`
 }
 
 type Props = {
@@ -269,7 +270,14 @@ type Props = {
 }
 
 export function SankeyFunil({ fluxos, totalCandidaturas, selecao, onSelect }: Props) {
+  const { t, i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? "pt-BR"
   const [hover, setHover] = useState<HoverState>(null)
+
+  const nodeLabel = (id: string, fallback: string) =>
+    t(`metrics.sankeyNodes.${id}.label`, { defaultValue: fallback })
+  const nodeHint = (id: string, fallback: string) =>
+    t(`metrics.sankeyNodes.${id}.shortHint`, { defaultValue: fallback })
 
   const layout = useMemo(
     () => computeLayout(fluxos, totalCandidaturas),
@@ -339,20 +347,23 @@ export function SankeyFunil({ fluxos, totalCandidaturas, selecao, onSelect }: Pr
                 className="h-2.5 w-2.5 rounded-full border border-ink/30"
                 style={{ background: hover.link.source.meta.color }}
               />
-              {hover.link.source.meta.label}
+              {nodeLabel(hover.link.source.id, hover.link.source.meta.label)}
               <span className="text-muted-foreground">→</span>
               <span
                 className="h-2.5 w-2.5 rounded-full border border-ink/30"
                 style={{ background: hover.link.target.meta.color }}
               />
-              {hover.link.target.meta.label}
+              {nodeLabel(hover.link.target.id, hover.link.target.meta.label)}
             </span>
             <span className="rounded-full border border-ink/20 bg-card px-2 py-0.5 font-bold">
-              {hover.link.flow.quantidade} vaga{hover.link.flow.quantidade === 1 ? "" : "s"}
+              {t("metrics.sankey.jobsCount", { count: hover.link.flow.quantidade })}
             </span>
             <span className="text-muted-foreground">
-              {formatPct(hover.link.flow.percentualOrigem)} saindo de {hover.link.source.meta.label} ·{" "}
-              {formatPct(hover.link.flow.percentualTotal)} do total
+              {t("metrics.sankey.leavingSource", {
+                pct: formatPct(hover.link.flow.percentualOrigem, locale),
+                source: nodeLabel(hover.link.source.id, hover.link.source.meta.label),
+              })}{" "}
+              · {t("metrics.sankey.ofTotal", { pct: formatPct(hover.link.flow.percentualTotal, locale) })}
             </span>
           </div>
         ) : hover?.tipo === "no" ? (
@@ -362,13 +373,13 @@ export function SankeyFunil({ fluxos, totalCandidaturas, selecao, onSelect }: Pr
                 className="h-2.5 w-2.5 rounded-full border border-ink/30"
                 style={{ background: hover.node.meta.color }}
               />
-              {hover.node.meta.label}
+              {nodeLabel(hover.node.id, hover.node.meta.label)}
             </span>
             <span className="rounded-full border border-ink/20 bg-card px-2 py-0.5 font-bold">
-              {hover.node.value} vaga{hover.node.value === 1 ? "" : "s"} (
-              {formatPct((hover.node.value / totalCandidaturas) * 100)})
+              {t("metrics.sankey.jobsCount", { count: hover.node.value })} (
+              {formatPct((hover.node.value / totalCandidaturas) * 100, locale)})
             </span>
-            <span className="text-muted-foreground">{hover.node.meta.shortHint}</span>
+            <span className="text-muted-foreground">{nodeHint(hover.node.id, hover.node.meta.shortHint)}</span>
           </div>
         ) : null}
 
@@ -378,7 +389,7 @@ export function SankeyFunil({ fluxos, totalCandidaturas, selecao, onSelect }: Pr
             onClick={() => onSelect(null)}
             className="ml-auto text-xs font-semibold text-foreground underline underline-offset-4 hover:opacity-75"
           >
-            limpar seleção
+            {t("metrics.sankey.clearSelection")}
           </button>
         )}
       </div>
@@ -389,7 +400,7 @@ export function SankeyFunil({ fluxos, totalCandidaturas, selecao, onSelect }: Pr
           viewBox={`0 0 ${SVG_WIDTH} ${layout.height}`}
           className="h-auto w-full min-w-[680px] select-none"
           role="img"
-          aria-label="Diagrama de Sankey do histórico de transição das candidaturas"
+          aria-label={t("metrics.sankey.ariaLabel")}
         >
           <defs>
             {layout.links.map((link) => (
@@ -510,7 +521,7 @@ export function SankeyFunil({ fluxos, totalCandidaturas, selecao, onSelect }: Pr
                     textAnchor={labelAnchor}
                     className="fill-foreground text-[13px] font-extrabold tracking-tight"
                   >
-                    {node.meta.label}
+                    {nodeLabel(node.id, node.meta.label)}
                   </text>
                   <text
                     x={labelX}
@@ -518,7 +529,7 @@ export function SankeyFunil({ fluxos, totalCandidaturas, selecao, onSelect }: Pr
                     textAnchor={labelAnchor}
                     className="fill-muted-foreground text-[11px] font-semibold"
                   >
-                    {node.value} ({formatPct(pct)})
+                    {node.value} ({formatPct(pct, locale)})
                   </text>
                 </g>
               )

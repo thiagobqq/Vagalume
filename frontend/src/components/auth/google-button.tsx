@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { GoogleLogin } from "@react-oauth/google"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/features/auth/auth-context"
 import { GOOGLE_CLIENT_ID } from "@/features/auth/google"
@@ -30,6 +31,7 @@ function GoogleIcon() {
 }
 
 export function GoogleButton({ onError }: { onError?: (message: string) => void }) {
+  const { t } = useTranslation()
   const nav = useNavigate()
   const { loginWithGoogle } = useAuth()
   const { isDark } = useTheme()
@@ -60,7 +62,7 @@ export function GoogleButton({ onError }: { onError?: (message: string) => void 
         className="w-full group-hover:bg-accent group-hover:text-accent-foreground group-focus-within:ring-2 group-focus-within:ring-ring/70 group-focus-within:ring-offset-2 group-focus-within:ring-offset-background"
       >
         <GoogleIcon />
-        entrar com Google
+        {t("auth.googleButton")}
       </Button>
 
       <div className="absolute inset-0 z-10 opacity-0">
@@ -73,17 +75,17 @@ export function GoogleButton({ onError }: { onError?: (message: string) => void 
           logo_alignment="left"
           onSuccess={async (response) => {
             if (!response.credential) {
-              onError?.("Não foi possível obter o token do Google")
+              onError?.(t("auth.errors.googleTokenFailed"))
               return
             }
             try {
               await loginWithGoogle(response.credential)
               nav("/app")
             } catch (ex) {
-              onError?.((ex as Error).message || "Falha no login com Google")
+              onError?.((ex as Error).message || t("auth.errors.googleLoginFailed"))
             }
           }}
-          onError={() => onError?.("Falha no login com Google")}
+          onError={() => onError?.(t("auth.errors.googleLoginFailed"))}
         />
       </div>
     </div>

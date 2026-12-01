@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { PageHeader } from "@/components/app/page-header"
 import { Panel } from "@/components/app/panel"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { PERMISSAO_LABEL } from "@/features/auth/permissoes"
 import {
   concederPermissao,
   listarCatalogo,
@@ -20,6 +20,7 @@ function initials(nome: string) {
 }
 
 export function AdminPage() {
+  const { t } = useTranslation()
   const [busca, setBusca] = useState("")
   const [usuarios, setUsuarios] = useState<UsuarioPermissoesDto[]>([])
   const [catalogo, setCatalogo] = useState<PermissaoDto[]>([])
@@ -30,8 +31,8 @@ export function AdminPage() {
   useEffect(() => {
     listarCatalogo()
       .then(setCatalogo)
-      .catch((e) => setErro(e instanceof Error ? e.message : "Falha ao carregar permissões"))
-  }, [])
+      .catch((e) => setErro(e instanceof Error ? e.message : t("admin.errors.loadPermissions")))
+  }, [t])
 
   const carregar = useCallback(async (termo: string) => {
     setCarregando(true)
@@ -39,15 +40,15 @@ export function AdminPage() {
       setUsuarios(await listarUsuarios(termo))
       setErro(null)
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Falha ao carregar usuários")
+      setErro(e instanceof Error ? e.message : t("admin.errors.loadUsers"))
     } finally {
       setCarregando(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
-    const t = setTimeout(() => void carregar(busca), 300)
-    return () => clearTimeout(t)
+    const tTimer = setTimeout(() => void carregar(busca), 300)
+    return () => clearTimeout(tTimer)
   }, [busca, carregar])
 
   const chaves = useMemo(() => {
@@ -64,7 +65,7 @@ export function AdminPage() {
       setUsuarios((prev) => prev.map((u) => (u.id === atualizado.id ? atualizado : u)))
       setErro(null)
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Falha ao atualizar permissão")
+      setErro(e instanceof Error ? e.message : t("admin.errors.updatePermission"))
     } finally {
       setOcupado(null)
     }
@@ -72,14 +73,14 @@ export function AdminPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Permissões" />
+      <PageHeader title={t("admin.title")} />
 
       <div className="relative max-w-sm">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          placeholder="Buscar por nome ou e-mail"
+          placeholder={t("admin.searchPlaceholder")}
           className="pl-9"
         />
       </div>
@@ -93,10 +94,10 @@ export function AdminPage() {
       <Panel>
         {carregando ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> carregando usuários...
+            <Loader2 className="h-4 w-4 animate-spin" /> {t("admin.loading")}
           </div>
         ) : usuarios.length === 0 ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">Nenhum usuário encontrado.</div>
+          <div className="py-16 text-center text-sm text-muted-foreground">{t("admin.empty")}</div>
         ) : (
           <ul className="divide-y">
             {usuarios.map((u) => (
@@ -112,12 +113,13 @@ export function AdminPage() {
                   {chaves.map((chave) => {
                     const tem = u.permissoes.includes(chave)
                     const chaveOcupada = `${u.id}:${chave}`
+                    const label = t(`admin.permissions.${chave}`, { defaultValue: chave })
                     return tem ? (
                       <Badge key={chave} variant="secondary" className="gap-1 pr-1">
-                        {PERMISSAO_LABEL[chave] ?? chave}
+                        {label}
                         <button
                           type="button"
-                          aria-label={`Revogar ${chave}`}
+                          aria-label={t("admin.revokeAria", { permission: label })}
                           disabled={ocupado === chaveOcupada}
                           onClick={() => void alternar(u, chave, true)}
                           className="grid h-4 w-4 place-items-center rounded-full hover:bg-foreground/10 disabled:opacity-50"
@@ -143,7 +145,7 @@ export function AdminPage() {
                         ) : (
                           <Plus className="h-3 w-3" />
                         )}
-                        {PERMISSAO_LABEL[chave] ?? chave}
+                        {label}
                       </Button>
                     )
                   })}

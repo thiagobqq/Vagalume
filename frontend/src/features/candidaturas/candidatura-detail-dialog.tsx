@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Loader2, ExternalLink, Pencil, ArrowRight } from "lucide-react"
 import type { CandidaturaDetalhadaDto, Origem, Status } from "./types"
-import { ORIGEM_VALUES, STATUS_LABEL, STATUS_ORDER } from "./types"
+import { ORIGEM_VALUES, STATUS_ORDER } from "./types"
 import { STATUS_STYLE } from "./status-style"
 import { atualizarCandidatura, obterCandidatura } from "./api"
 
@@ -38,6 +39,8 @@ type Props = {
 }
 
 export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onStatusChange }: Props) {
+  const { t, i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? "pt-BR"
   const [data, setData] = useState<CandidaturaDetalhadaDto | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -88,7 +91,7 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
   async function handleSave() {
     if (!id) return
     if (!empresa.trim() || !cargo.trim()) {
-      setErr("Empresa e cargo não podem ser vazios")
+      setErr(t("applicationDetail.errors.emptyFields"))
       return
     }
     setSaving(true)
@@ -133,7 +136,7 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
         {...(!data || editing ? { "aria-describedby": undefined } : {})}
       >
         <DialogHeader className="min-w-0">
-          <DialogTitle className="break-words">{data ? (editing ? "Editar candidatura" : data.cargo) : "Detalhe da candidatura"}</DialogTitle>
+          <DialogTitle className="break-words">{data ? (editing ? t("applicationDetail.editTitle") : data.cargo) : t("applicationDetail.defaultTitle")}</DialogTitle>
           {data && !editing && (
             <DialogDescription className="break-words text-xs">{data.empresa}</DialogDescription>
           )}
@@ -141,7 +144,7 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
 
         {loading ? (
           <div className="grid place-items-center gap-2 py-10 text-sm text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" /> carregando...
+            <Loader2 className="h-5 w-5 animate-spin" /> {t("common.loading")}
           </div>
         ) : err && !data ? (
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">{err}</div>
@@ -150,42 +153,44 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
             <div className="min-w-0 space-y-5">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label>Empresa</Label>
+                  <Label>{t("applicationDetail.company")}</Label>
                   <Input value={empresa} onChange={(e) => setEmpresa(e.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Origem</Label>
+                  <Label>{t("applicationDetail.origin")}</Label>
                   <Select value={origem} onValueChange={(v) => setOrigem(v as Origem)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {ORIGEM_VALUES.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                      {ORIGEM_VALUES.map((o) => <SelectItem key={o} value={o}>{t(`origin.${o}`, { defaultValue: o })}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label>Cargo</Label>
+                <Label>{t("applicationDetail.role")}</Label>
                 <Input value={cargo} onChange={(e) => setCargo(e.target.value)} />
               </div>
 
               <div className="space-y-2">
-                <Label>Link</Label>
+                <Label>{t("applicationDetail.link")}</Label>
                 <Input value={link} onChange={(e) => setLink(e.target.value)} className="text-xs" />
               </div>
 
               <div className="space-y-2">
-                <Label>Observações</Label>
+                <Label>{t("applicationDetail.notes")}</Label>
                 <Textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={2} maxLength={2000} />
               </div>
 
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                <Badge variant={STATUS_BADGE[(data.status as Status) || "Aplicado"]}>status: {data.status}</Badge>
+                <Badge variant={STATUS_BADGE[(data.status as Status) || "Aplicado"]}>
+                  {t("applicationDetail.statusBadge", { status: t(`status.${data.status}`, { defaultValue: data.status }) })}
+                </Badge>
                 <span className="inline-flex items-center rounded-full border bg-muted/40 px-3 py-1">
-                  criado: {new Date(data.criadoEm).toLocaleString("pt-BR")}
+                  {t("applicationDetail.created", { date: new Date(data.criadoEm).toLocaleString(locale) })}
                 </span>
                 <span className="inline-flex items-center rounded-full border bg-muted/40 px-3 py-1">
-                  atualizado: {new Date(data.atualizadoEm).toLocaleString("pt-BR")}
+                  {t("applicationDetail.updated", { date: new Date(data.atualizadoEm).toLocaleString(locale) })}
                 </span>
               </div>
 
@@ -194,19 +199,19 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
               )}
 
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={cancelEdit} disabled={saving}>cancelar</Button>
+                <Button variant="outline" onClick={cancelEdit} disabled={saving}>{t("common.cancel")}</Button>
                 <Button onClick={handleSave} disabled={saving} className="gap-2">
-                  {saving && <Loader2 className="h-4 w-4 animate-spin" />} salvar
+                  {saving && <Loader2 className="h-4 w-4 animate-spin" />} {t("common.save")}
                 </Button>
               </div>
             </div>
           ) : (
             <div className="min-w-0 space-y-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Empresa">{data.empresa}</Field>
-                <Field label="Cargo">{data.cargo}</Field>
-                <Field label="Origem">{data.origem}</Field>
-                <Field label="Status">
+                <Field label={t("applicationDetail.company")}>{data.empresa}</Field>
+                <Field label={t("applicationDetail.role")}>{data.cargo}</Field>
+                <Field label={t("applicationDetail.origin")}>{t(`origin.${data.origem}`, { defaultValue: data.origem })}</Field>
+                <Field label={t("applicationDetail.status")}>
                   <Select
                     value={(data.status as Status) || "Aplicado"}
                     onValueChange={(v) => handleStatusChange(v as Status)}
@@ -224,7 +229,7 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
                               style={{ background: STATUS_STYLE[s].dot }}
                               aria-hidden="true"
                             />
-                            {STATUS_LABEL[s]}
+                            {t(`status.${s}`, { defaultValue: s })}
                           </span>
                         </SelectItem>
                       ))}
@@ -233,7 +238,7 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
                 </Field>
               </div>
 
-              <Field label="Link">
+              <Field label={t("applicationDetail.link")}>
                 {data.link ? (
                   <a
                     href={data.link}
@@ -244,22 +249,22 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
                     {data.link} <ExternalLink className="inline h-3.5 w-3.5 align-[-2px]" />
                   </a>
                 ) : (
-                  <span className="text-muted-foreground">sem link</span>
+                  <span className="text-muted-foreground">{t("applicationDetail.noLink")}</span>
                 )}
               </Field>
 
               <div className="min-w-0 space-y-1">
-                <div className="text-xs font-medium text-muted-foreground">Observações</div>
+                <div className="text-xs font-medium text-muted-foreground">{t("applicationDetail.notes")}</div>
                 {data.observacoes ? (
                   <p className="whitespace-pre-wrap break-words rounded-lg border bg-muted/30 px-3 py-2 text-sm">{data.observacoes}</p>
                 ) : (
-                  <p className="text-sm text-muted-foreground">sem observações</p>
+                  <p className="text-sm text-muted-foreground">{t("applicationDetail.noNotes")}</p>
                 )}
               </div>
 
               {data.eventos && data.eventos.length > 0 && (
                 <div className="min-w-0 space-y-2">
-                  <div className="text-xs font-medium text-muted-foreground">Histórico de transições</div>
+                  <div className="text-xs font-medium text-muted-foreground">{t("applicationDetail.transitionHistory")}</div>
                   <ol className="space-y-1.5 rounded-lg border bg-muted/20 p-3">
                     {data.eventos.map((ev) => {
                       const novoStyle = STATUS_STYLE[(ev.statusNovo as Status) || "Aplicado"]
@@ -274,26 +279,26 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
                                     className="h-2 w-2 rounded-full"
                                     style={{ background: antStyle?.dot ?? "var(--muted-foreground)" }}
                                   />
-                                  {STATUS_LABEL[ev.statusAnterior as Status] ?? ev.statusAnterior}
+                                  {t(`status.${ev.statusAnterior}`, { defaultValue: ev.statusAnterior })}
                                 </span>
                                 <ArrowRight className="h-3 w-3 text-muted-foreground" />
                               </>
                             ) : (
-                              <span className="text-muted-foreground">Criada em</span>
+                              <span className="text-muted-foreground">{t("applicationDetail.createdIn")}</span>
                             )}
                             <span className="inline-flex items-center gap-1 font-semibold">
                               <span
                                 className="h-2 w-2 rounded-full"
                                 style={{ background: novoStyle?.dot ?? "var(--muted-foreground)" }}
                               />
-                              {STATUS_LABEL[ev.statusNovo as Status] ?? ev.statusNovo}
+                              {t(`status.${ev.statusNovo}`, { defaultValue: ev.statusNovo })}
                             </span>
                             {ev.observacao && (
                               <span className="text-muted-foreground">— {ev.observacao}</span>
                             )}
                           </div>
                           <span className="text-[11px] text-muted-foreground">
-                            {new Date(ev.criadoEm).toLocaleString("pt-BR")}
+                            {new Date(ev.criadoEm).toLocaleString(locale)}
                           </span>
                         </li>
                       )
@@ -304,10 +309,10 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
 
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                 <span className="inline-flex items-center rounded-full border bg-muted/40 px-3 py-1">
-                  criado: {new Date(data.criadoEm).toLocaleString("pt-BR")}
+                  {t("applicationDetail.created", { date: new Date(data.criadoEm).toLocaleString(locale) })}
                 </span>
                 <span className="inline-flex items-center rounded-full border bg-muted/40 px-3 py-1">
-                  atualizado: {new Date(data.atualizadoEm).toLocaleString("pt-BR")}
+                  {t("applicationDetail.updated", { date: new Date(data.atualizadoEm).toLocaleString(locale) })}
                 </span>
               </div>
 
@@ -316,9 +321,9 @@ export function CandidaturaDetailDialog({ id, open, onOpenChange, onUpdated, onS
               )}
 
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => onOpenChange(false)}>fechar</Button>
+                <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.close")}</Button>
                 <Button onClick={enterEdit} className="gap-2">
-                  <Pencil className="h-4 w-4" /> editar
+                  <Pencil className="h-4 w-4" /> {t("common.edit")}
                 </Button>
               </div>
             </div>

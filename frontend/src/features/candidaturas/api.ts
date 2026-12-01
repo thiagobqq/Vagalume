@@ -1,3 +1,4 @@
+import i18n from "@/i18n"
 import { apiFetch, apiJson } from "@/lib/api"
 import type { CandidaturaDto, CandidaturaDetalhadaDto, CriarCandidaturaRequest, AtualizarCandidaturaRequest, MudarStatusRequest } from "./types"
 
@@ -62,7 +63,7 @@ export async function downloadCurriculo(id: string, fileNameHint?: string) {
       const j = JSON.parse(text) as { message?: string }
       if (j.message) msg = j.message
     } catch {}
-    throw new Error(msg || `Falha ao baixar (${res.status})`)
+    throw new Error(msg || i18n.t("resumes.errors.downloadFailed", { status: res.status }))
   }
   const blob = await res.blob()
   // tenta extrair filename do header
