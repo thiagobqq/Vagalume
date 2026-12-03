@@ -28,6 +28,7 @@ public class InfoJobsFonte : ScraperFonteBase
         var resultado = new List<VagaColetada>();
         var vistos = new HashSet<string>(StringComparer.Ordinal);
         var detalhesBuscados = 0;
+        Exception? ultimoErro = null;
 
         foreach (var termo in termos)
         {
@@ -39,7 +40,8 @@ public class InfoJobsFonte : ScraperFonteBase
                 var url = $"{BaseUrl}/empregos.aspx?palabra={Uri.EscapeDataString(termo)}&pagina={pagina}";
                 IHtmlDocument doc;
                 try { doc = await ObterHtmlAsync(url, ct); }
-                catch { break; }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) { ultimoErro = ex; break; }
 
                 var cards = doc.QuerySelectorAll("div.js_rowCard[data-href]");
                 if (cards.Length == 0)
@@ -104,6 +106,9 @@ public class InfoJobsFonte : ScraperFonteBase
 
             await EsperarAsync(ct);
         }
+
+        if (resultado.Count == 0 && ultimoErro is not null)
+            throw ultimoErro;
 
         return OrdenarPorRecencia(resultado);
     }
