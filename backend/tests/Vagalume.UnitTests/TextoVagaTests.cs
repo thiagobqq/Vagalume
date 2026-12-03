@@ -60,6 +60,17 @@ public class TextoVagaTests
         Assert.Equal(esperado, TextoVaga.ContemTermo(texto, termo));
     }
 
+    [Theory]
+    [InlineData("desenvolvedor c# e asp.net", "dotnet", true)]
+    [InlineData("engenharia back-end com postgresql", "postgres", true)]
+    [InlineData("vaga mid-level em reactjs", "react", true)]
+    [InlineData("localizacao sp", "sao paulo", true)]
+    [InlineData("desenvolvedor java", "javascript", false)]
+    public void ContemTermoComSinonimos_ExpandeAliasesSeguros(string texto, string termo, bool esperado)
+    {
+        Assert.Equal(esperado, TextoVaga.ContemTermoComSinonimos(texto, termo));
+    }
+
     [Fact]
     public void NormalizarUrl_RemoveRastreioEOrdenaQuery()
     {

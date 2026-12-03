@@ -156,4 +156,34 @@ public class NormalizadorVagaTests
 
         Assert.Equal(NivelVaga.NaoInformado, resultado.Nivel);
     }
+
+    [Fact]
+    public void Normalizar_DescricaoComMultiplosNiveis_PermaneceNaoInformado()
+    {
+        var resultado = NormalizadorVaga.Normalizar(
+            Vaga(titulo: "Desenvolvedor Backend", descricao: "Trabalhará com devs junior, pleno e senior."),
+            Fonte());
+
+        Assert.Equal(NivelVaga.NaoInformado, resultado.Nivel);
+    }
+
+    [Fact]
+    public void Normalizar_DescricaoComPlenoUnico_InferePleno()
+    {
+        var resultado = NormalizadorVaga.Normalizar(
+            Vaga(titulo: "Desenvolvedor Backend", descricao: "Buscamos profissional pleno com .NET."),
+            Fonte());
+
+        Assert.Equal(NivelVaga.Pleno, resultado.Nivel);
+    }
+
+    [Fact]
+    public void Normalizar_DescricaoCitaReportarAoSenior_NaoInfereSenior()
+    {
+        var resultado = NormalizadorVaga.Normalizar(
+            Vaga(titulo: "Desenvolvedor Backend", descricao: "Reportará ao Tech Lead Senior da squad."),
+            Fonte());
+
+        Assert.Equal(NivelVaga.NaoInformado, resultado.Nivel);
+    }
 }

@@ -12,6 +12,50 @@ public static class TextoVaga
     private static readonly Regex _tags = new("<[^>]+>", RegexOptions.Compiled);
     private static readonly Regex _espacos = new(@"\s+", RegexOptions.Compiled);
 
+    private static readonly string[][] _gruposSinonimos =
+    [
+        [".net", "dotnet", "c#", "csharp", "asp.net", "aspnet"],
+        ["javascript", "js"],
+        ["typescript", "ts"],
+        ["react", "reactjs", "react.js"],
+        ["node", "nodejs", "node.js"],
+        ["vue", "vuejs", "vue.js"],
+        ["next", "nextjs", "next.js"],
+        ["postgres", "postgresql"],
+        ["mongo", "mongodb"],
+        ["k8s", "kubernetes"],
+        ["backend", "back-end", "back end"],
+        ["frontend", "front-end", "front end"],
+        ["fullstack", "full-stack", "full stack"],
+        ["pleno", "mid-level", "mid level"],
+        ["junior", "jr"],
+        ["senior", "sr"],
+        ["remoto", "remote", "home office", "anywhere"],
+        ["hibrido", "hybrid"],
+        ["presencial", "on-site", "onsite"],
+        ["sao paulo", "sp"],
+        ["rio de janeiro", "rj"],
+        ["belo horizonte", "bh"],
+        ["curitiba", "pr"],
+        ["porto alegre", "rs"],
+        ["florianopolis", "sc"],
+        ["brasilia", "df"],
+        ["brasil", "brazil"]
+    ];
+
+    private static readonly Dictionary<string, string[]> _mapaSinonimos = ConstruirMapaSinonimos();
+
+    private static Dictionary<string, string[]> ConstruirMapaSinonimos()
+    {
+        var mapa = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        foreach (var grupo in _gruposSinonimos)
+        {
+            foreach (var termo in grupo)
+                mapa[termo] = grupo;
+        }
+        return mapa;
+    }
+
     public static string RemoverAcentos(string texto)
     {
         var decomposto = texto.Normalize(NormalizationForm.FormD);
@@ -56,6 +100,18 @@ public static class TextoVaga
         });
 
         return regex.IsMatch(textoNormalizado);
+    }
+
+    public static bool ContemTermoComSinonimos(string textoNormalizado, string? termo)
+    {
+        var t = Normalizar(termo);
+        if (t.Length == 0 || textoNormalizado.Length == 0)
+            return false;
+
+        if (_mapaSinonimos.TryGetValue(t, out var grupo))
+            return grupo.Any(s => ContemTermo(textoNormalizado, s));
+
+        return ContemTermo(textoNormalizado, t);
     }
 
     public static string NormalizarUrl(string? url)

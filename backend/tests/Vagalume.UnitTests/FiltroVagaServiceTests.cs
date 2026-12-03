@@ -153,4 +153,52 @@ public class FiltroVagaServiceTests
 
         Assert.False(_filtro.Aprovar(Vaga(localizacao: "Rio de Janeiro"), perfil));
     }
+
+    [Fact]
+    public void Aprovar_ModalidadeNaoInformada_NaoEhFiltrada()
+    {
+        var perfil = Perfil(modalidades: new List<ModalidadeVaga> { ModalidadeVaga.Remoto });
+
+        Assert.True(_filtro.Aprovar(Vaga(modalidade: ModalidadeVaga.NaoInformado), perfil));
+    }
+
+    [Fact]
+    public void Aprovar_VagaRemota_NaoEhRejeitadaPorLocalizacao()
+    {
+        var perfil = Perfil(
+            modalidades: new List<ModalidadeVaga> { ModalidadeVaga.Remoto },
+            localizacao: "São Paulo");
+
+        Assert.True(_filtro.Aprovar(Vaga(localizacao: "Brasil", modalidade: ModalidadeVaga.Remoto), perfil));
+        Assert.True(_filtro.Aprovar(Vaga(localizacao: null, modalidade: ModalidadeVaga.Remoto), perfil));
+    }
+
+    [Fact]
+    public void Aprovar_LocalizacaoPorSinonimo_RetornaTrue()
+    {
+        var perfil = Perfil(localizacao: "São Paulo");
+
+        Assert.True(_filtro.Aprovar(Vaga(localizacao: "SP", modalidade: ModalidadeVaga.Presencial), perfil));
+    }
+
+    [Fact]
+    public void Aprovar_CombinaTodos_ComPalavrasETecnologias_ExigeAoMenosUmDeCadaGrupo()
+    {
+        var perfil = Perfil(
+            palavrasChave: new List<string> { "backend", "fullstack" },
+            tecnologias: new List<string> { "csharp", "postgres" },
+            combina: CombinaCriterio.Todos);
+
+        Assert.True(_filtro.Aprovar(Vaga(titulo: "Dev Backend", descricao: "Stack .NET e Redis"), perfil));
+        Assert.False(_filtro.Aprovar(Vaga(titulo: "Dev Backend", descricao: "Stack Python e Django"), perfil));
+        Assert.False(_filtro.Aprovar(Vaga(titulo: "Vendedor", descricao: "Usa Postgres"), perfil));
+    }
+
+    [Fact]
+    public void Aprovar_SinonimoTecnologia_RetornaTrue()
+    {
+        var perfil = Perfil(tecnologias: new List<string> { "dotnet" });
+
+        Assert.True(_filtro.Aprovar(Vaga(descricao: "Experiência com C# e ASP.NET"), perfil));
+    }
 }
