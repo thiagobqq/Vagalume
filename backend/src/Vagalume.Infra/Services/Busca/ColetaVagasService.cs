@@ -28,6 +28,7 @@ public class ColetaVagasService : IBuscaVagasService
     private readonly ILogger<ColetaVagasService> _logger;
     private readonly ScrapingOptions _scraping;
     private readonly TimeSpan _timeoutFonte;
+    private readonly int _maxFontesParalelas;
 
     public ColetaVagasService(
         AppDbContext db,
@@ -53,6 +54,7 @@ public class ColetaVagasService : IBuscaVagasService
         _logger = logger;
         _scraping = scraping.Value;
         _timeoutFonte = TimeSpan.FromSeconds(Math.Clamp(config.GetValue("Busca:TimeoutFonteSegundos", 60), 10, 600));
+        _maxFontesParalelas = Math.Clamp(config.GetValue("Busca:MaxFontesParalelas", 4), 1, 10);
     }
 
     public async Task<ExecucaoBusca> ExecutarAsync(Guid usuarioId, Guid execucaoId, CancellationToken ct = default)
@@ -118,44 +120,17 @@ public class ColetaVagasService : IBuscaVagasService
             var locais = fontes.Where(f => f.Tipo != FonteTipo.Agente).ToList();
             if (locais.Count == 0) return execucao;
 
-            var lotes = new List<LoteLocal>();
-            foreach (var fonte in locais)
-            {
-                var fonteTag = fonte.Tipo.ToString().ToLowerInvariant();
-                using var fonteActivity = VagalumeTelemetry.ActivitySource.StartActivity("busca.fonte");
-                fonteActivity?.SetTag("vagalume.fonte.tipo", fonteTag);
-                fonteActivity?.SetTag("vagalume.fonte.id", fonte.Id.ToString());
-                var inicio = Stopwatch.GetTimestamp();
-                var resultado = "sucesso";
+            // Pré-carrega URLs já conhecidas para evitar baixar HTML/JSON de detalhe de vagas duplicadas.
+            var urlsConhecidas = (await _db.Vagas
+                .AsNoTracking()
+                .Where(v => v.UsuarioId == usuarioId)
+                .Select(v => v.UrlNormalizada)
+                .ToListAsync(ct))
+                .ToHashSet(StringComparer.Ordinal);
 
-                try
-                {
-                    using var fonteCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    fonteCts.CancelAfter(_timeoutFonte);
-                    var vagas = await _factory.Obter(fonte.Tipo).BuscarAsync(fonte, perfil, fonteCts.Token);
-                    fonteActivity?.SetTag("vagalume.vagas.coletadas", vagas.Count);
-                    lotes.Add(new(fonte, vagas, null));
-                }
-                catch (Exception ex)
-                {
-                    resultado = ex is OperationCanceledException ? "timeout" : "erro";
-                    fonteActivity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-                    var erro = ex is OperationCanceledException ? "Coleta cancelada ou fora do prazo" : Truncar(ex.Message, 1000);
-                    lotes.Add(new(fonte, [], erro));
-                    _logger.LogWarning(ex, "Falha ao coletar a fonte {Fonte} do usuário {UsuarioId}", fonte.Id, usuarioId);
-                }
-                finally
-                {
-                    var duracaoMs = Stopwatch.GetElapsedTime(inicio).TotalMilliseconds;
-                    var tags = new TagList
-                    {
-                        { "fonte", fonteTag },
-                        { "resultado", resultado }
-                    };
-                    VagalumeTelemetry.ScrapingExecucoes.Add(1, tags);
-                    VagalumeTelemetry.ScrapingDuracaoMs.Record(duracaoMs, tags);
-                }
-            }
+            using var semaforo = new SemaphoreSlim(_maxFontesParalelas);
+            var tarefas = locais.Select(fonte => ColetarFonteAsync(fonte, perfil, usuarioId, urlsConhecidas, semaforo, ct)).ToList();
+            var lotes = await Task.WhenAll(tarefas);
 
             // Um callback pode ter gravado vagas enquanto os provedores faziam HTTP.
             // Releia a execução e seu índice após obter a trava, preservando o progresso do agente.
@@ -204,6 +179,58 @@ public class ColetaVagasService : IBuscaVagasService
             await _db.SaveChangesAsync(CancellationToken.None);
             if (tx is not null) await tx.CommitAsync(CancellationToken.None);
             return execucao;
+        }
+    }
+
+    private async Task<LoteLocal> ColetarFonteAsync(
+        FonteBusca fonte,
+        PerfilBusca perfil,
+        Guid usuarioId,
+        IReadOnlySet<string> urlsConhecidas,
+        SemaphoreSlim semaforo,
+        CancellationToken ct)
+    {
+        await semaforo.WaitAsync(ct);
+        try
+        {
+            var fonteTag = fonte.Tipo.ToString().ToLowerInvariant();
+            using var fonteActivity = VagalumeTelemetry.ActivitySource.StartActivity("busca.fonte");
+            fonteActivity?.SetTag("vagalume.fonte.tipo", fonteTag);
+            fonteActivity?.SetTag("vagalume.fonte.id", fonte.Id.ToString());
+            var inicio = Stopwatch.GetTimestamp();
+            var resultado = "sucesso";
+
+            try
+            {
+                using var fonteCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                fonteCts.CancelAfter(_timeoutFonte);
+                var vagas = await _factory.Obter(fonte.Tipo).BuscarAsync(fonte, perfil, urlsConhecidas, fonteCts.Token);
+                fonteActivity?.SetTag("vagalume.vagas.coletadas", vagas.Count);
+                return new LoteLocal(fonte, vagas, null);
+            }
+            catch (Exception ex)
+            {
+                resultado = ex is OperationCanceledException ? "timeout" : "erro";
+                fonteActivity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+                var erro = ex is OperationCanceledException ? "Coleta cancelada ou fora do prazo" : Truncar(ex.Message, 1000);
+                _logger.LogWarning(ex, "Falha ao coletar a fonte {Fonte} do usuário {UsuarioId}", fonte.Id, usuarioId);
+                return new LoteLocal(fonte, [], erro);
+            }
+            finally
+            {
+                var duracaoMs = Stopwatch.GetElapsedTime(inicio).TotalMilliseconds;
+                var tags = new TagList
+                {
+                    { "fonte", fonteTag },
+                    { "resultado", resultado }
+                };
+                VagalumeTelemetry.ScrapingExecucoes.Add(1, tags);
+                VagalumeTelemetry.ScrapingDuracaoMs.Record(duracaoMs, tags);
+            }
+        }
+        finally
+        {
+            semaforo.Release();
         }
     }
 

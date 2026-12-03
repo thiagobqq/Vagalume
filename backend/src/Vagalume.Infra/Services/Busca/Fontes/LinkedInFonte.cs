@@ -24,7 +24,14 @@ public class LinkedInFonte : ScraperFonteBase
     public override FonteTipo Tipo => FonteTipo.LinkedIn;
     public override string NomePadrao => "LinkedIn";
 
-    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+    public override Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+        => BuscarAsync(fonte, perfil, urlsConhecidas: null, ct);
+
+    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(
+        FonteBusca fonte,
+        PerfilBusca perfil,
+        IReadOnlySet<string>? urlsConhecidas,
+        CancellationToken ct = default)
     {
         var termos = TermosDeBusca(perfil).ToList();
         if (termos.Count == 0)
@@ -95,8 +102,12 @@ public class LinkedInFonte : ScraperFonteBase
                     var local = card.QuerySelector("span.job-search-card__location")?.TextContent?.Trim();
                     var publicada = ParseData(card);
 
+                    var urlLimpa = SemQuery(link);
+                    var jaConhecida = urlsConhecidas is not null
+                        && urlsConhecidas.Contains(TextoVaga.NormalizarUrl(urlLimpa));
+
                     string? descricao = null;
-                    if (detalhesBuscados < Options.MaxDetalhes && !string.IsNullOrWhiteSpace(id))
+                    if (!jaConhecida && detalhesBuscados < Options.MaxDetalhes && !string.IsNullOrWhiteSpace(id))
                     {
                         detalhesBuscados++;
                         try
@@ -113,7 +124,7 @@ public class LinkedInFonte : ScraperFonteBase
                     resultado.Add(new VagaColetada
                     {
                         Titulo = titulo,
-                        Url = SemQuery(link),
+                        Url = urlLimpa,
                         Empresa = string.IsNullOrWhiteSpace(empresa) || empresa == "–" ? null : empresa,
                         Localizacao = string.IsNullOrWhiteSpace(local) ? null : local,
                         Descricao = descricao,

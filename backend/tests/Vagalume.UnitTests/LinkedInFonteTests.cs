@@ -88,4 +88,73 @@ public class LinkedInFonteTests
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             new InfoJobsFonte(factory, options).BuscarAsync(new FonteBusca { Tipo = FonteTipo.InfoJobs }, perfil));
     }
+
+    [Fact]
+    public async Task BuscarAsync_RetryEm429_RecuperaNaTentativaSeguinte()
+    {
+        var tentativas = 0;
+        var handler = new StubHttpMessageHandler(_ =>
+        {
+            tentativas++;
+            if (tentativas == 1)
+                return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("<html></html>", System.Text.Encoding.UTF8, "text/html")
+            };
+        });
+
+        var fonte = CriarFonte(handler);
+        var perfil = new PerfilBusca { PalavrasChave = new List<string> { "developer" } };
+
+        var vagas = await fonte.BuscarAsync(new FonteBusca { Tipo = FonteTipo.LinkedIn }, perfil);
+
+        Assert.Empty(vagas);
+        Assert.Equal(2, tentativas);
+    }
+
+    [Fact]
+    public async Task BuscarAsync_UrlJaConhecida_PulaDownloadDeDetalhes()
+    {
+        const string listagem = """
+            <html><body>
+              <div class="base-search-card" data-entity-urn="urn:li:jobPosting:111">
+                <a class="base-card__full-link" href="https://www.linkedin.com/jobs/view/111?trackingId=abc"></a>
+                <h3 class="base-search-card__title">Dev Conhecida</h3>
+                <h4 class="base-search-card__subtitle">Empresa A</h4>
+              </div>
+              <div class="base-search-card" data-entity-urn="urn:li:jobPosting:222">
+                <a class="base-card__full-link" href="https://www.linkedin.com/jobs/view/222?trackingId=def"></a>
+                <h3 class="base-search-card__title">Dev Nova</h3>
+                <h4 class="base-search-card__subtitle">Empresa B</h4>
+              </div>
+            </body></html>
+            """;
+
+        var handler = new StubHttpMessageHandler(req =>
+        {
+            var html = req.RequestUri!.AbsolutePath.Contains("jobPosting/222")
+                ? "<html><div class='show-more-less-html__markup'>Descricao da vaga 222</div></html>"
+                : listagem;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(html, System.Text.Encoding.UTF8, "text/html")
+            };
+        });
+
+        var fonte = CriarFonte(handler);
+        var conhecidas = new HashSet<string>(StringComparer.Ordinal)
+        {
+            TextoVaga.NormalizarUrl("https://www.linkedin.com/jobs/view/111")
+        };
+
+        var vagas = await fonte.BuscarAsync(
+            new FonteBusca { Tipo = FonteTipo.LinkedIn },
+            new PerfilBusca { PalavrasChave = new List<string> { "dev" } },
+            conhecidas);
+
+        Assert.Equal(2, vagas.Count);
+        Assert.DoesNotContain(handler.Requisicoes, u => u.AbsolutePath.Contains("jobPosting/111"));
+        Assert.Contains(handler.Requisicoes, u => u.AbsolutePath.Contains("jobPosting/222"));
+    }
 }

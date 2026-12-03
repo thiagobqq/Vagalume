@@ -19,7 +19,14 @@ public class InfoJobsFonte : ScraperFonteBase
     public override FonteTipo Tipo => FonteTipo.InfoJobs;
     public override string NomePadrao => "InfoJobs";
 
-    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+    public override Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+        => BuscarAsync(fonte, perfil, urlsConhecidas: null, ct);
+
+    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(
+        FonteBusca fonte,
+        PerfilBusca perfil,
+        IReadOnlySet<string>? urlsConhecidas,
+        CancellationToken ct = default)
     {
         var termos = TermosDeBusca(perfil).ToList();
         if (termos.Count == 0)
@@ -69,11 +76,15 @@ public class InfoJobsFonte : ScraperFonteBase
                         .OrderByDescending(t => t.Length)
                         .FirstOrDefault();
 
-                    if (detalhesBuscados < Options.MaxDetalhes)
+                    var urlCompleta = $"{BaseUrl}{href}";
+                    var jaConhecida = urlsConhecidas is not null
+                        && urlsConhecidas.Contains(TextoVaga.NormalizarUrl(urlCompleta));
+
+                    if (!jaConhecida && detalhesBuscados < Options.MaxDetalhes)
                     {
                         try
                         {
-                            var detalhe = await ObterHtmlAsync($"{BaseUrl}{href}", ct);
+                            var detalhe = await ObterHtmlAsync(urlCompleta, ct);
                             var principal = detalhe.QuerySelector("main")?.TextContent;
                             if (!string.IsNullOrWhiteSpace(principal))
                                 descricao = principal;
@@ -89,7 +100,7 @@ public class InfoJobsFonte : ScraperFonteBase
                     resultado.Add(new VagaColetada
                     {
                         Titulo = titulo,
-                        Url = $"{BaseUrl}{href}",
+                        Url = urlCompleta,
                         Empresa = empresa,
                         Localizacao = local,
                         Modalidade = modalidade,

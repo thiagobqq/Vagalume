@@ -17,7 +17,14 @@ public class TramposFonte : ScraperFonteBase
     public override FonteTipo Tipo => FonteTipo.Trampos;
     public override string NomePadrao => "Trampos";
 
-    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+    public override Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+        => BuscarAsync(fonte, perfil, urlsConhecidas: null, ct);
+
+    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(
+        FonteBusca fonte,
+        PerfilBusca perfil,
+        IReadOnlySet<string>? urlsConhecidas,
+        CancellationToken ct = default)
     {
         var termos = perfil.PalavrasChave
             .Concat(perfil.Tecnologias)
@@ -52,22 +59,29 @@ public class TramposFonte : ScraperFonteBase
                 if (!Relevante(titulo, categoriaSlug, categoriaNome, termos))
                     continue;
 
+                var urlPadrao = $"https://trampos.co/oportunidades/{id}";
+                var jaConhecida = urlsConhecidas is not null
+                    && urlsConhecidas.Contains(TextoVaga.NormalizarUrl(urlPadrao));
+
                 string? descricao = null;
                 string? url = null;
 
-                try
+                if (!jaConhecida)
                 {
-                    using var det = await ObterJsonAsync($"{BaseUrl}/{id}", ct);
-                    if (det.RootElement.TryGetProperty("opportunity", out var op))
+                    try
                     {
-                        descricao = Texto(op, "description");
-                        url = Texto(op, "url");
+                        using var det = await ObterJsonAsync($"{BaseUrl}/{id}", ct);
+                        if (det.RootElement.TryGetProperty("opportunity", out var op))
+                        {
+                            descricao = Texto(op, "description");
+                            url = Texto(op, "url");
+                        }
+                        await EsperarAsync(ct);
                     }
-                    await EsperarAsync(ct);
-                }
-                catch
-                {
-                    // detalhe é opcional: segue com os dados da listagem
+                    catch
+                    {
+                        // detalhe é opcional: segue com os dados da listagem
+                    }
                 }
 
                 var empresa = Texto(item, "custom_company_name") ?? AninhadoTexto(item, "company", "name");
@@ -78,7 +92,7 @@ public class TramposFonte : ScraperFonteBase
                 resultado.Add(new VagaColetada
                 {
                     Titulo = titulo.Trim(),
-                    Url = string.IsNullOrWhiteSpace(url) ? $"https://trampos.co/oportunidades/{id}" : url,
+                    Url = string.IsNullOrWhiteSpace(url) ? urlPadrao : url,
                     Empresa = empresa,
                     Localizacao = string.IsNullOrWhiteSpace(local) ? null : local,
                     Modalidade = MapearModalidade(item),
