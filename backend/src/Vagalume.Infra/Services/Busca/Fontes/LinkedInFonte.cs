@@ -24,18 +24,29 @@ public class LinkedInFonte : ScraperFonteBase
     public override FonteTipo Tipo => FonteTipo.LinkedIn;
     public override string NomePadrao => "LinkedIn";
 
-    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+    public override Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+        => BuscarAsync(fonte, perfil, urlsConhecidas: null, ct);
+
+    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(
+        FonteBusca fonte,
+        PerfilBusca perfil,
+        IReadOnlySet<string>? urlsConhecidas,
+        CancellationToken ct = default)
     {
         var termos = TermosDeBusca(perfil).ToList();
         if (termos.Count == 0)
             termos.Add("desenvolvedor");
 
         var filtroLocal = MontarFiltroLocalizacao(fonte, perfil);
-        var janelaSegundos = Math.Max(1, Options.JanelaPublicacaoDias) * 86400;
+        var filtroModalidade = MontarFiltroModalidade(perfil);
+        var janelaSegundos = Options.JanelaPublicacaoHoras is > 0
+            ? Options.JanelaPublicacaoHoras.Value * 3600
+            : Math.Max(1, Options.JanelaPublicacaoDias) * 86400;
         var resultado = new List<VagaColetada>();
         var vistos = new HashSet<string>(StringComparer.Ordinal);
         var detalhesBuscados = 0;
         var errosSeguidos = 0;
+        Exception? ultimoErro = null;
 
         foreach (var termo in termos)
         {
@@ -44,18 +55,27 @@ public class LinkedInFonte : ScraperFonteBase
                 if (resultado.Count >= Options.MaxColeta)
                     return OrdenarPorRecencia(resultado);
 
-                var url = $"{BaseUrl}/seeMoreJobPostings/search?keywords={Uri.EscapeDataString(termo)}&{filtroLocal}&f_TPR=r{janelaSegundos}&start={pagina * ItensPorPagina}";
+                var url = $"{BaseUrl}/seeMoreJobPostings/search?keywords={Uri.EscapeDataString(termo)}&{filtroLocal}{filtroModalidade}&f_TPR=r{janelaSegundos}&sortBy=DD&start={pagina * ItensPorPagina}";
                 IHtmlDocument doc;
                 try
                 {
                     doc = await ObterHtmlAsync(url, ct);
                     errosSeguidos = 0;
                 }
-                catch
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    ultimoErro = ex;
                     errosSeguidos++;
                     if (errosSeguidos >= MaxErrosSeguidos)
-                        return resultado;
+                    {
+                        if (resultado.Count == 0)
+                            throw;
+                        return OrdenarPorRecencia(resultado);
+                    }
                     break;
                 }
 
@@ -82,8 +102,12 @@ public class LinkedInFonte : ScraperFonteBase
                     var local = card.QuerySelector("span.job-search-card__location")?.TextContent?.Trim();
                     var publicada = ParseData(card);
 
+                    var urlLimpa = SemQuery(link);
+                    var jaConhecida = urlsConhecidas is not null
+                        && urlsConhecidas.Contains(TextoVaga.NormalizarUrl(urlLimpa));
+
                     string? descricao = null;
-                    if (detalhesBuscados < Options.MaxDetalhes && !string.IsNullOrWhiteSpace(id))
+                    if (!jaConhecida && detalhesBuscados < Options.MaxDetalhes && !string.IsNullOrWhiteSpace(id))
                     {
                         detalhesBuscados++;
                         try
@@ -100,7 +124,7 @@ public class LinkedInFonte : ScraperFonteBase
                     resultado.Add(new VagaColetada
                     {
                         Titulo = titulo,
-                        Url = SemQuery(link),
+                        Url = urlLimpa,
                         Empresa = string.IsNullOrWhiteSpace(empresa) || empresa == "–" ? null : empresa,
                         Localizacao = string.IsNullOrWhiteSpace(local) ? null : local,
                         Descricao = descricao,
@@ -116,6 +140,9 @@ public class LinkedInFonte : ScraperFonteBase
 
             await EsperarAsync(ct);
         }
+
+        if (resultado.Count == 0 && ultimoErro is not null)
+            throw ultimoErro;
 
         return OrdenarPorRecencia(resultado);
     }
@@ -168,5 +195,26 @@ public class LinkedInFonte : ScraperFonteBase
             return $"geoId={valor}";
 
         return $"location={Uri.EscapeDataString(valor)}";
+    }
+
+    // Códigos do LinkedIn para f_WT: 1 = Presencial, 2 = Remoto, 3 = Híbrido.
+    private static string MontarFiltroModalidade(PerfilBusca perfil)
+    {
+        if (perfil.Modalidades.Count == 0)
+            return string.Empty;
+
+        var codigos = perfil.Modalidades
+            .Select(m => m switch
+            {
+                ModalidadeVaga.Presencial => "1",
+                ModalidadeVaga.Remoto => "2",
+                ModalidadeVaga.Hibrido => "3",
+                _ => null
+            })
+            .Where(c => c is not null)
+            .Distinct()
+            .ToList();
+
+        return codigos.Count == 0 ? string.Empty : $"&f_WT={Uri.EscapeDataString(string.Join(",", codigos))}";
     }
 }

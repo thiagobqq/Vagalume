@@ -58,13 +58,30 @@ public static class NormalizadorVaga
             return NivelVaga.Senior;
 
         var corpo = TextoVaga.Normalizar(descricao);
-        if (Contem(corpo, "junior", "estagio", "internship"))
-            return NivelVaga.Junior;
-        if (Contem(corpo, "senior"))
-            return NivelVaga.Senior;
+        if (string.IsNullOrEmpty(corpo))
+            return NivelVaga.NaoInformado;
 
-        return NivelVaga.NaoInformado;
+        // No corpo da descrição, só inferimos nível se houver um único nível sem ambiguidade,
+        // evitando falso positivo quando a descrição cita a equipe ("trabalhar com devs junior e senior").
+        var temJunior = Contem(corpo, "junior", "estagio", "internship");
+        var temPleno = Contem(corpo, "pleno", "mid-level", "mid level");
+        var temSenior = Contem(corpo, "senior") && !MencionaSeniorApenasComoParceiro(corpo);
+
+        var encontrados = (temJunior ? 1 : 0) + (temPleno ? 1 : 0) + (temSenior ? 1 : 0);
+        if (encontrados != 1)
+            return NivelVaga.NaoInformado;
+
+        if (temJunior) return NivelVaga.Junior;
+        if (temPleno) return NivelVaga.Pleno;
+        return NivelVaga.Senior;
     }
+
+    private static bool MencionaSeniorApenasComoParceiro(string corpo)
+        => corpo.Contains("reportara ao", StringComparison.Ordinal)
+            || corpo.Contains("reportar ao", StringComparison.Ordinal)
+            || corpo.Contains("junto a devs senior", StringComparison.Ordinal)
+            || corpo.Contains("com devs senior", StringComparison.Ordinal)
+            || corpo.Contains("lideranca senior", StringComparison.Ordinal);
 
     private static bool Contem(string texto, params string[] termos)
         => termos.Any(t => TextoVaga.ContemTermo(texto, t));

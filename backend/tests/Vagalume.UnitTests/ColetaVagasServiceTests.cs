@@ -68,6 +68,96 @@ public class ColetaVagasServiceTests
         Assert.Equal(2, await db.Vagas.CountAsync());
     }
 
+    [Fact]
+    public async Task ExecutarAsync_ExecutaFontesEmParaleloERepassaUrlsConhecidas()
+    {
+        var usuarioId = Guid.NewGuid();
+        var dbOptions = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase($"coleta-paralela-{Guid.NewGuid()}")
+            .Options;
+
+        await using var db = new AppDbContext(dbOptions);
+        db.Users.Add(new AppUser { Id = usuarioId, Nome = "Teste", UserName = "teste2@vagalume.app", Email = "teste2@vagalume.app" });
+        db.PerfisBusca.Add(new PerfilBusca { Id = Guid.NewGuid(), UsuarioId = usuarioId });
+        db.Vagas.Add(new Vaga
+        {
+            Id = Guid.NewGuid(),
+            UsuarioId = usuarioId,
+            Titulo = "Vaga Existente",
+            Empresa = "Acme",
+            Url = "https://exemplo.com/vaga/existente",
+            UrlNormalizada = TextoVaga.NormalizarUrl("https://exemplo.com/vaga/existente"),
+            HashDedup = "hash-existente",
+            FonteTipo = FonteTipo.Trampos,
+            FonteNome = "Trampos",
+            CriadoEm = DateTime.UtcNow
+        });
+        db.FontesBusca.AddRange(
+            new FonteBusca { Id = Guid.NewGuid(), UsuarioId = usuarioId, Tipo = FonteTipo.Trampos, Ativo = true, CriadoEm = DateTime.UtcNow },
+            new FonteBusca { Id = Guid.NewGuid(), UsuarioId = usuarioId, Tipo = FonteTipo.Gupy, Ativo = true, CriadoEm = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        var barreira = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var emExecucao = 0;
+        var picoConcorrencia = 0;
+        IReadOnlySet<string>? conhecidasRecebidas = null;
+
+        IFonteVagas CriarFonteConcorrente(FonteTipo tipo) => new FonteConcorrente(tipo, async conhecidas =>
+        {
+            conhecidasRecebidas = conhecidas;
+            var atual = Interlocked.Increment(ref emExecucao);
+            if (atual >= 2)
+            {
+                Interlocked.Exchange(ref picoConcorrencia, atual);
+                barreira.TrySetResult();
+            }
+            await Task.WhenAny(barreira.Task, Task.Delay(TimeSpan.FromSeconds(2)));
+            Interlocked.Decrement(ref emExecucao);
+            return new List<VagaColetada>
+            {
+                new() { Titulo = $"Vaga {tipo}", Url = $"https://exemplo.com/vaga/{tipo}", Empresa = "Acme" }
+            };
+        });
+
+        var fabrica = new FonteVagasFactory(new[]
+        {
+            CriarFonteConcorrente(FonteTipo.Trampos),
+            CriarFonteConcorrente(FonteTipo.Gupy)
+        });
+
+        var servico = new ColetaVagasService(
+            db,
+            new FakeClock(),
+            fabrica,
+            new DedupService(db),
+            new ImportadorVagas(db, new DedupService(db), new FiltroVagaService(), new FakeClock()),
+            new Vagalume.Infra.Services.Seguranca.CriptografiaAesGcm(new ConfigurationBuilder().Build()),
+            new NoopNotificador(),
+            new FakeEntitlements(),
+            new ConfigurationBuilder().Build(),
+            Options.Create(new ScrapingOptions { MaxItens = 10, MaxColeta = 100, DelayMs = 0 }),
+            NullLogger<ColetaVagasService>.Instance);
+
+        var execucao = await servico.ExecutarAsync(usuarioId, Guid.NewGuid());
+
+        Assert.Equal(2, picoConcorrencia);
+        Assert.NotNull(conhecidasRecebidas);
+        Assert.Contains(TextoVaga.NormalizarUrl("https://exemplo.com/vaga/existente"), conhecidasRecebidas!);
+        Assert.Equal(2, execucao.Adicionadas);
+    }
+
+    private sealed class FonteConcorrente(FonteTipo tipo, Func<IReadOnlySet<string>?, Task<IReadOnlyList<VagaColetada>>> acao) : IFonteVagas
+    {
+        public FonteTipo Tipo => tipo;
+        public string NomePadrao => tipo.ToString();
+
+        public Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+            => acao(null);
+
+        public Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, IReadOnlySet<string>? urlsConhecidas, CancellationToken ct = default)
+            => acao(urlsConhecidas);
+    }
+
     private sealed class FakeFonte : IFonteVagas
     {
         private readonly IReadOnlyList<VagaColetada> _vagas;

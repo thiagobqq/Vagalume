@@ -25,6 +25,7 @@ public class CathoFonte : ScraperFonteBase
 
         var resultado = new List<VagaColetada>();
         var vistos = new HashSet<string>(StringComparer.Ordinal);
+        Exception? ultimoErro = null;
 
         foreach (var termo in termos)
         {
@@ -36,7 +37,8 @@ public class CathoFonte : ScraperFonteBase
                 var url = $"{BaseUrl}/vagas/{Slug(termo)}/?page={pagina}";
                 IHtmlDocument doc;
                 try { doc = await ObterHtmlAsync(url, ct); }
-                catch { break; }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) { ultimoErro = ex; break; }
 
                 var ofertas = doc.QuerySelectorAll("li[data-offer-item] article.offer");
                 if (ofertas.Length == 0)
@@ -80,6 +82,9 @@ public class CathoFonte : ScraperFonteBase
 
             await EsperarAsync(ct);
         }
+
+        if (resultado.Count == 0 && ultimoErro is not null)
+            throw ultimoErro;
 
         return OrdenarPorRecencia(resultado);
     }

@@ -9,4 +9,11 @@ public interface IFonteVagas
     FonteTipo Tipo { get; }
     string NomePadrao { get; }
     Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default);
+
+    Task<IReadOnlyList<VagaColetada>> BuscarAsync(
+        FonteBusca fonte,
+        PerfilBusca perfil,
+        IReadOnlySet<string>? urlsConhecidas,
+        CancellationToken ct = default)
+        => BuscarAsync(fonte, perfil, ct);
 }

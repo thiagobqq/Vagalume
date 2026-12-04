@@ -19,7 +19,14 @@ public class InfoJobsFonte : ScraperFonteBase
     public override FonteTipo Tipo => FonteTipo.InfoJobs;
     public override string NomePadrao => "InfoJobs";
 
-    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+    public override Task<IReadOnlyList<VagaColetada>> BuscarAsync(FonteBusca fonte, PerfilBusca perfil, CancellationToken ct = default)
+        => BuscarAsync(fonte, perfil, urlsConhecidas: null, ct);
+
+    public override async Task<IReadOnlyList<VagaColetada>> BuscarAsync(
+        FonteBusca fonte,
+        PerfilBusca perfil,
+        IReadOnlySet<string>? urlsConhecidas,
+        CancellationToken ct = default)
     {
         var termos = TermosDeBusca(perfil).ToList();
         if (termos.Count == 0)
@@ -28,6 +35,7 @@ public class InfoJobsFonte : ScraperFonteBase
         var resultado = new List<VagaColetada>();
         var vistos = new HashSet<string>(StringComparer.Ordinal);
         var detalhesBuscados = 0;
+        Exception? ultimoErro = null;
 
         foreach (var termo in termos)
         {
@@ -39,7 +47,8 @@ public class InfoJobsFonte : ScraperFonteBase
                 var url = $"{BaseUrl}/empregos.aspx?palabra={Uri.EscapeDataString(termo)}&pagina={pagina}";
                 IHtmlDocument doc;
                 try { doc = await ObterHtmlAsync(url, ct); }
-                catch { break; }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) { ultimoErro = ex; break; }
 
                 var cards = doc.QuerySelectorAll("div.js_rowCard[data-href]");
                 if (cards.Length == 0)
@@ -67,11 +76,15 @@ public class InfoJobsFonte : ScraperFonteBase
                         .OrderByDescending(t => t.Length)
                         .FirstOrDefault();
 
-                    if (detalhesBuscados < Options.MaxDetalhes)
+                    var urlCompleta = $"{BaseUrl}{href}";
+                    var jaConhecida = urlsConhecidas is not null
+                        && urlsConhecidas.Contains(TextoVaga.NormalizarUrl(urlCompleta));
+
+                    if (!jaConhecida && detalhesBuscados < Options.MaxDetalhes)
                     {
                         try
                         {
-                            var detalhe = await ObterHtmlAsync($"{BaseUrl}{href}", ct);
+                            var detalhe = await ObterHtmlAsync(urlCompleta, ct);
                             var principal = detalhe.QuerySelector("main")?.TextContent;
                             if (!string.IsNullOrWhiteSpace(principal))
                                 descricao = principal;
@@ -87,7 +100,7 @@ public class InfoJobsFonte : ScraperFonteBase
                     resultado.Add(new VagaColetada
                     {
                         Titulo = titulo,
-                        Url = $"{BaseUrl}{href}",
+                        Url = urlCompleta,
                         Empresa = empresa,
                         Localizacao = local,
                         Modalidade = modalidade,
@@ -104,6 +117,9 @@ public class InfoJobsFonte : ScraperFonteBase
 
             await EsperarAsync(ct);
         }
+
+        if (resultado.Count == 0 && ultimoErro is not null)
+            throw ultimoErro;
 
         return OrdenarPorRecencia(resultado);
     }

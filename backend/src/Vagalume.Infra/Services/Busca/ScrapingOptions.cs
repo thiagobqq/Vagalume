@@ -9,6 +9,7 @@ public class ScrapingOptions
     public int MaxDetalhes { get; set; } = 20;
     public int MaxTermos { get; set; } = 4;
     public int JanelaPublicacaoDias { get; set; } = 7;
+    public int? JanelaPublicacaoHoras { get; set; }
 
     // Portais com WAF (ex.: Catho) bloqueiam User-Agent de bot; API/JSON não se importam.
     public string UserAgent { get; set; } =
